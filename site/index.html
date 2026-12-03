@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>A Thousand Lights</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500;600&family=Dancing+Script:wght@400;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <!-- Loading and failure screens -->
+  <div id="loading" class="fullscreen-msg">Lighting the sky…</div>
+  <div id="failure" class="fullscreen-msg hidden">The night sky couldn't load. Check the internet connection, then refresh the page.</div>
+
+  <!-- Left sidebar -->
+  <nav id="sidebar" aria-label="Main">
+    <div class="side-group">
+      <button class="side-btn" id="navHome" data-label="Home" aria-label="Home">
+        <svg viewBox="0 0 24 24"><path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 10v9.5h13V10"/><path d="M10 19.5v-5h4v5"/></svg>
+        <span class="tip">Home</span><i class="here"></i>
+      </button>
+      <button class="side-btn" id="navWish" data-label="Make a wish" aria-label="Make a wish">
+        <svg viewBox="0 0 24 24"><path d="M12 2.5v2"/><rect x="9" y="4.5" width="6" height="2" rx=".5"/><path d="M8 6.5c-2.6 1.4-3.6 3.6-3.6 6s1 4.6 3.6 6h8c2.6-1.4 3.6-3.6 3.6-6s-1-4.6-3.6-6z"/><path d="M12 6.5v12"/><rect x="9" y="18.5" width="6" height="2" rx=".5"/><path d="M12 20.5v2"/></svg>
+        <span class="tip">Make a wish</span><i class="here"></i>
+      </button>
+      <button class="side-btn" id="navSky" data-label="Sky" aria-label="Sky">
+        <svg viewBox="0 0 24 24"><path d="m12 3 2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.6 6.6 19.5l1.2-6L3.3 9.3l6.1-.7z"/></svg>
+        <span class="tip">Sky</span><i class="here"></i>
+      </button>
+    </div>
+    <div class="side-group">
+      <button class="side-btn" id="navPlug" data-label="Connect the lantern board" aria-label="Board connection">
+        <svg viewBox="0 0 24 24"><path d="M9 3v5M15 3v5"/><path d="M6.5 8h11v3.5a5.5 5.5 0 0 1-11 0z"/><path d="M12 17v4"/><path class="cross" d="M4 4l16 16"/></svg>
+        <span class="dot"></span>
+        <span class="tip">Connect the lantern board</span>
+      </button>
+      <button class="side-btn" id="navSound" data-label="Sound on" aria-label="Sound">
+        <svg viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path class="waves" d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/><path class="mute" d="m16 9.5 5 5m0-5-5 5"/></svg>
+        <span class="tip">Sound on</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- Welcome title -->
+  <header id="title">
+    <h1>A Thousand Lights</h1>
+    <p>Light a lantern. Keep a wish alive.</p>
+  </header>
+
+  <!-- Hint line at the top -->
+  <div id="hint" aria-live="polite">
+    <p class="l1"></p>
+    <p class="l2"></p>
+    <button id="changeLantern" class="text-link" type="button">Change my lantern</button>
+  </div>
+
+  <button id="makeWish" class="glow-btn" type="button">Make a wish</button>
+
+  <!-- Charm filter (Sky only): light up the wishes of one kind -->
+  <div id="intents" role="group" aria-label="Show wishes by charm">
+    <div class="field-head"><span class="label">Show</span><span id="intentPick" class="pick"></span></div>
+    <div id="intentBtns" class="thumbs"></div>
+  </div>
+  <p id="nudge" aria-live="polite"></p>
+
+  <!-- Customization menu -->
+  <section id="menu" aria-label="Customize your lantern">
+    <div class="menu-panel">
+      <div class="col">
+        <label class="field">
+          <span class="label">Your wish</span>
+          <input id="wish" type="text" placeholder="I wish…" autocomplete="off" spellcheck="true">
+          <span id="wishCount" class="count">0 / 80</span>
+        </label>
+        <p id="wishMsg" class="field-msg"></p>
+        <label class="field">
+          <span class="label">Signed</span>
+          <input id="signed" type="text" placeholder="Leave empty for a secret name" autocomplete="off">
+        </label>
+      </div>
+      <div class="col">
+        <div class="field">
+          <div class="field-head"><span class="label">Shape</span><span id="shapePick" class="pick"></span></div>
+          <div id="shapes" class="thumbs" role="group" aria-label="Shape"></div>
+        </div>
+        <div class="field">
+          <div class="field-head"><span class="label">Colour</span><span id="colourPick" class="pick"></span></div>
+          <div id="colours" class="swatches" role="group" aria-label="Colour"></div>
+        </div>
+        <div class="field">
+          <div class="field-head"><span class="label">Light</span><span id="lightPick" class="pick"></span></div>
+          <div class="light-row">
+            <div id="lights" class="swatches" role="group" aria-label="Light colour"></div>
+            <div id="flickers" class="thumbs" role="group" aria-label="Flicker"></div>
+          </div>
+        </div>
+      </div>
+      <div class="col">
+        <div class="field">
+          <div class="field-head"><span class="label">Pattern</span><span id="patternPick" class="pick"></span></div>
+          <div id="patterns" class="thumbs" role="group" aria-label="Pattern"></div>
+        </div>
+        <div class="field">
+          <div class="field-head"><span class="label">Charm</span><span id="charmPick" class="pick"></span></div>
+          <div id="charms" class="thumbs" role="group" aria-label="Charm"></div>
+        </div>
+      </div>
+    </div>
+    <button id="release" class="glow-btn" type="button">Release</button>
+  </section>
+
+  <!-- Smoke pop-up -->
+  <div id="popup" aria-live="polite">
+    <p class="p-star">This wish is coming true.</p>
+    <p class="p-name"></p>
+    <p class="p-charm"></p>
+    <p class="p-wish"></p>
+    <p class="p-warm"></p>
+    <p class="p-own">This is your wish. The next visitor can warm it.</p>
+    <p class="p-live"></p>
+  </div>
+
+  <div id="notices" aria-live="polite"></div>
+  <div id="tooSmall" class="fullscreen-msg hidden">Make the window larger to see the whole sky.</div>
+
+  <script src="https://cdn.jsdelivr.net/npm/p5@1.11.1/lib/p5.min.js"></script>
+  <script src="sketch.js"></script>
+</body>
+</html>
