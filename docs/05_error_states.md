@@ -61,7 +61,7 @@ The guiding rule: nothing ever stops the visitor. Whenever the board or a sensor
 |---|---|---|---|---|
 | p5.js has not loaded after 10 s | "The night sky couldn't load. Check the internet connection, then refresh the page." | Full screen | Nothing else runs. | Fix the internet connection, then refresh the page. |
 | The fonts do not load | None | None | Titles use Georgia. Wishes use the browser's own cursive font. | The next refresh with internet. |
-| The window is smaller than 960 × 600 px | "Make the window larger to see the whole sky." | Full screen, over a dimmed sky | Clicks are blocked. Timers, sensors and the board keep running. | Enlarge the window, or press F11 for full screen. |
+| The window is smaller than 300 × 340 px | "Make the window larger to see the whole sky." | Full screen, over a dimmed sky | Clicks are blocked. Timers, sensors and the board keep running. | Enlarge the window, or press F11 for full screen. |
 | Sound cannot start before the first click (a browser rule) | None | None | The speaker icon shows its normal state. Music waits. | The first click anywhere starts the music. |
 | The site is open in two tabs | "A Thousand Lights is already open in another tab. Close one so no lantern is lost." | Notice, 10 s, in the newer tab | Both tabs work. Only one can hold the board. Each tab reloads the sky when the other one saves. | Close one tab. |
 | The page is refreshed or closed during Charging | None | None | The unfinished lantern is lost, because nothing is saved until release. The board returns to twinkling 6 s after the last "PING". | The page opens on Welcome and a new visit begins. |
@@ -88,7 +88,7 @@ The guiding rule: nothing ever stops the visitor. Whenever the board or a sensor
 - After 18 minutes on the site, all 10 default lanterns exist. No more are made.
 - Holding the sensor forever during Charging: extra seconds stop counting at 10 s. At 60 s, the "Something is resting on the light sensor" notice appears. Opening the hands still releases the lantern at 95%.
 - Charging abandoned with the meter at 0%: the screen waits forever. The next visitor can use the sidebar or "Change my lantern".
-- A pop-up left open: it stays open with its warming hint, and the golden fish still swim by every 7 s.
+- A pop-up left alone: it evaporates on its own after 5 s, and the golden fish still swim by every 7 s.
 
 ### Nothing for an hour
 

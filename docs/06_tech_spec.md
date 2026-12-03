@@ -162,9 +162,9 @@ Every message is listed with its sender, receiver and meaning in 03 Backend.
 
 | Item | Setting |
 |---|---|
-| Browser | Chrome or Edge, version 89 or newer, on a desktop or laptop |
+| Browser | Chrome or Edge, version 89 or newer, on a desktop or laptop (the site also runs on phones, with touch and no board) |
 | Address | A local web server (for example VS Code's Live Server extension on localhost) or an https address such as GitHub Pages. Web Serial only works on secure addresses. |
-| Window | Full screen with F11, at least 960 × 600 px |
+| Window | Full screen with F11 |
 | Laptop | Sleep and screen saver turned off |
 | First pairing | Click the plug icon once and choose the board. After that, the site reconnects by itself. |
 | Performance target | 60 frames per second with 100 lanterns, and at least 30 with 500 |

@@ -28,7 +28,7 @@ A website on one exhibition laptop, driven by a Freenove ESP32-S3 board, where y
 - **Main way to play:** the board's sensors.
 - **Fallback:** press and hold with the mouse. It works, but it is not the preferred way.
 - **Internet:** needed, because p5.js and two fonts load from the web.
-- **Not supported:** phones, tablets, portrait screens, Firefox and Safari (they have no Web Serial).
+- **Also works on phones and tablets,** upright or on their side, with touch instead of the board: tap to read, drag to scroll the sky, press and hold to charge and to warm. Phones cannot reach the board, because Web Serial is only on computers. Firefox and Safari also have no Web Serial, so there too the site runs with the mouse or touch.
 
 ### 3. What does the visitor do first?
 
@@ -96,7 +96,7 @@ When all eight sentences in 07 Acceptance checks are true. They test charging, r
 |---|---|
 | Stars on one screen | 300 |
 | Lanterns in three depths | Far: 26 tiny decorative lanterns at 28% to 50% opacity, drifting upwards over 2 to 5 minutes. Middle: every saved lantern at 45% opacity and 60% size. Near: 3 large decorative lanterns, 1.3 to 2.3 times sky size, softly blurred. None are clickable |
-| Parallax | Layers slide against the cursor, up to 3 px for the stars, 6 px for the moon, 9 px far, 16 px middle, 36 px near. Off when the system asks for reduced motion |
+| Parallax | Layers slide against the cursor on a soft spring that settles with a little overshoot, up to 5 px for the painted sky, 8 px for the stars, 14 px for the moon and its star trails, 16 px for the title, 24 px far, 40 px middle, 80 px near; a slow sway keeps them moving when the cursor is still. Off when the system asks for reduced motion |
 | Moon | Upper right, at 86% across and 19% down, radius 5.2% of the screen height (28 to 54 px), at the real phase for today's date |
 | "Make a wish" button appears | 1 s after Welcome shows, fades in over 1 s, at 78% of screen height |
 | Shooting star | One every 10 to 15 s (35% chance of 2 or 3 together), crosses in 2.6 to 3.4 s, tail 340 px, click area 40 px around its head |
@@ -142,7 +142,7 @@ When all eight sentences in 07 Acceptance checks are true. They test charging, r
 | Clouds | Always in the sky: 3 per screen of height, soft and blurred, 50% opacity, in moonlit blue tones; each drifts to the right, taking 150 to 260 s to cross the window, and comes back on the left with a new shape |
 | Lantern dangle | Cursor within 60 px makes it swing 3 times wider, settling in 2 s |
 | Lantern click area | 20 px around its body |
-| Pop-up | Appears as smoke in 0.8 s, drifts away in 0.6 s |
+| Pop-up | Smoke rises from the lantern and gathers in about 1 s, then the words appear out of it; it evaporates on its own 5 s after the visitor last used it (waiting while the lantern is being warmed or the cursor rests on it), over 1.4 s |
 | Charm filter | 4 charm buttons at the bottom left; other wishes fade to 18% in about 0.5 s; if none of the chosen kind is in view, the view glides to the nearest in 1 s |
 
 ### Warming
@@ -188,7 +188,7 @@ When all eight sentences in 07 Acceptance checks are true. They test charging, r
 | Ambient music volume | 30% |
 | Nudge messages | Show for 3 s, at most once every 10 s |
 | Notices | Show for 6 s unless stated otherwise |
-| Smallest window | 960 × 600 px |
+| Smallest window | 300 × 340 px; below 760 px wide the phone layout is used, and below 520 px tall a compact one |
 
 ---
 
@@ -218,7 +218,7 @@ I want to build a site that allows visitors to create a lantern, release a wish 
 
 **Warming.** After clicking someone else's lantern, a hint says something like "Hold the temperature sensor in your hands to help this wish come true". The chosen lantern glows brighter the longer the sensor is held. After letting go, it floats up depending on how warm it got. The same can be done with the mouse by pressing and holding the lantern.
 
-**Idle.** The visitor can do nothing after releasing, or make a new lantern with "Make a wish" at the bottom. With no input, a school of golden fish swims by every 7 seconds in a different direction each time, glowing and then dissolving when the cursor comes near. Lanterns dangle more when the cursor is near. Stars twinkle dimly and soft clouds drift slowly past in front of the lanterns. [There is no automatic return to Welcome. The visitor uses the Home icon in the sidebar.]
+**Idle.** The visitor can do nothing after releasing, or make a new lantern with "Make a wish" at the bottom. With no input, a school of golden fish swims by every 7 seconds in a different direction each time, glowing and then dissolving when the cursor comes near. Lanterns dangle more when the cursor is near. Stars twinkle dimly, six constellations are traced in fine lines across the sky, and soft clouds drift slowly past in front of the lanterns. [There is no automatic return to Welcome. The visitor uses the Home icon in the sidebar.]
 
 **Memory.** The site stores every lantern made and shows it among the default lanterns whenever the site is opened. A new default lantern appears for every 3 minutes spent on the site, up to 10 defaults, and these are stored too. Hold time on the light sensor sets how high your lantern rises. Warmth on the temperature sensor sets how high other lanterns rise.
 

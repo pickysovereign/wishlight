@@ -1,6 +1,6 @@
 # 02 Frontend: A Thousand Lights
 
-This document describes every part the visitor sees and hears. Text in quotation marks is the exact wording on screen. Positions are given as a share of the window, so they hold on any laptop screen of at least 960 × 600 pixels, in landscape.
+This document describes every part the visitor sees and hears. Text in quotation marks is the exact wording on screen. Positions are given as a share of the window, so they hold on any laptop screen. Phones and other small windows get their own layout, described in part 31.
 
 ---
 
@@ -37,11 +37,12 @@ Each part lists what it shows, its exact words, what the visitor can do with it,
 
 ### 1. Night sky
 
-- **Shows:** the gradient, painted by hand: soft, long brush marks a little lighter or darker than the sky, and a fine grain like pigment on paper. Over it lies a faint web of rippling light, like moonlight on the sea at night: wavy lines that swell, thin and fade out in patches. Two copies of the web drift slowly in different directions, so the light shimmers like water. Then 300 stars per screen height. The painting and the ripples are fixed to the sky, so they scroll with it. On the Sky screen the stars twinkle more dimly than on Welcome.
+- **Shows:** the gradient, painted by hand: soft, long brush marks a little lighter or darker than the sky, and a fine grain like pigment on paper. Over it lies a faint web of rippling light, like moonlight on the sea at night: wavy lines that swell, thin and fade out in patches. Two copies of the web drift slowly in different directions, so the light shimmers like water. Then 300 stars per screen height. The painting and the ripples are fixed to the sky, so they scroll with it. On the Sky screen the stars twinkle more dimly than on Welcome, and the rippling light is fainter, about a third as strong.
+- **Sky screen only:** six real constellations are set into the tall sky, two for each screen of its height, so new ones appear while scrolling: the Big Dipper and Cassiopeia near the top, Cygnus and Lyra in the middle, Orion and Scorpius near the bottom. Their stars are brighter than the others, with a soft halo and a gentle twinkle; the brightest have a small four-point sparkle, and Betelgeuse and Antares glow red. Fine, pale lines join the stars, stopping just short of each one like a star chart, and breathe very slowly. They sit behind the lanterns and scroll with the sky.
 - **Welcome only:** about 140 see-through star trails circle the moon, like a long-exposure photo of the night sky. They are thin arcs in pale blue, cyan, blue, violet and pink, each faint at its tail and brightest at its head, some dotted and some ending in a small bright point. Half turn slowly clockwise and half anticlockwise, so the two sets drift past each other.
 - **Words:** none.
 - **Visitor can:** nothing directly. Clicking empty sky closes an open pop-up.
-- **After each action:** clicking empty sky with a pop-up open makes the pop-up drift away as smoke in 0.6 s.
+- **After each action:** clicking empty sky with a pop-up open makes the pop-up evaporate as smoke in 1.4 s.
 
 ### 2. Sidebar
 
@@ -98,7 +99,7 @@ Each part lists what it shows, its exact words, what the visitor can do with it,
   The decorative lanterns are scenery only: they are not saved and cannot be opened.
 - **Words:** none.
 - **Visitor can:** move the cursor. No lantern can be clicked here, so clicks go to shooting stars.
-- **After each action:** each layer slides gently against the cursor, the near lanterns most (36 px at the window's edge) and the stars least (3 px), easing in over about half a second. Visitors whose system asks for reduced motion see no parallax.
+- **After each action:** each layer slides against the cursor, the near lanterns most (80 px at the window's edge), then the saved lanterns (40 px), the far lanterns (24 px), the title (16 px), the moon with its star trails (14 px), the stars (8 px) and the painted sky least (5 px). The layers follow on a soft spring: they glide after the cursor and settle within about half a second with a little overshoot. When the cursor is still, a slow sway keeps the scene gently moving. Visitors whose system asks for reduced motion see no parallax.
 
 ### 7. Shooting star
 
@@ -123,17 +124,17 @@ Each part lists what it shows, its exact words, what the visitor can do with it,
 
 ### 10. Lantern preview (Customize)
 
-- **Shows:** the default lantern floats up from the bottom to 40% of the screen height in 1.5 s and sways gently. The default is a Round shape in Lantern red, with the Plain pattern (faint ginkgo leaves on textured paper), a Red knot tassel, and a Candle gold light with a Steady flicker. On short windows the preview sits higher and smaller, so the menu never covers it. The Sky's other lanterns fade to 40% behind it.
+- **Shows:** the default lantern floats up from the bottom in 1.5 s to the middle of the space above the wish row, where its body sits level with the centres of the two side panels, and sways gently. It is the largest thing on the screen, 1.6 times the base lantern size where it fits; on short or narrow windows it is smaller, so it never touches the wish row or the side panels. The default is a Round shape in Lantern red, with the Plain pattern (faint ginkgo leaves on textured paper), a Red knot tassel, and a Candle gold light with a Steady flicker. The Sky's other lanterns fade to 22% behind it, and the edges of the screen darken softly, so the eye goes to the lantern.
 - **Words:** none.
 - **Visitor can:** watch it change as they use the menu.
 - **After each action:** every menu change updates the preview within 0.1 s. Changing the shape bends its outline into the new one over 0.4 s, starting from wherever it is, so quick clicks flow from one shape to the next. Changing the colour or the light cross-fades over 0.3 s.
 
 ### 11. Customization menu
 
-- **Shows:** a dark, frosted panel along the bottom of the screen, sliding up over 0.6 s once the lantern has arrived. Three columns: the text fields on the left, shape, colour and light in the middle, pattern and charm on the right. Shape, pattern and charm are rows of small picture buttons, 40 × 40 px (34 px on narrow windows); the 8 patterns sit in two rows of 4. Each row's label is followed by the chosen option's name in gold italics; the other names show only on hover. The chosen button has a gold border and a soft glow.
+- **Shows:** the menu frames the lantern, in order of importance. The wish is the main thing: one row below the lantern holds the wish field, the largest control on the screen, with the Release button beside it. The lantern's look sits in a light frosted panel on the left: shape, colour and pattern. Its light and meaning sit in a matching panel on the right: light, charm and the signature. Both side panels are level with the lantern's body and lighter than the wish row, so they read as secondary. Once the lantern has arrived, everything slides in over 0.6 s: the side panels from the sides and the wish row from below. Each side panel is 310 to 380 px wide. Shape, pattern and charm are rows of picture buttons, up to 50 × 50 px (38 px on narrow windows); the 8 patterns sit in two rows of 4. Colour and light swatches are 36 px across. Each row's label is followed by the chosen option's name in gold italics; the other names show only on hover. The chosen button has a gold border and a soft glow.
 
 **11a. Wish field**
-- **Words:** label "Your wish", placeholder "I wish…", and a counter "0 / 80" under the right corner.
+- **Words:** label "Your wish", placeholder "I wish…" in large handwriting, and a counter "0 / 80" under the field's right corner.
 - **Visitor can:** type up to 80 characters. Pressing Enter presses Release when the wish is valid.
 - **After each action:** the counter updates with each character. At 80 it turns gold and reads "80 / 80", and more typing is ignored. A paste longer than 80 is cut to 80, and "Wishes fit in 80 characters." shows under the field for 3 s.
 
@@ -182,11 +183,11 @@ Each part lists what it shows, its exact words, what the visitor can do with it,
 
 ### 12. Release button
 
-- **Shows:** a wide amber button, 200 × 52 px, centred under the menu.
+- **Shows:** a wide amber button, 200 × 56 px, beside the wish field in the row below the lantern.
 - **Words:** "Release"
 - **Visitor can:** click it once the wish has at least 1 character that is not a space.
 - **Disabled look:** 40% opacity. Clicking it while disabled shows "Write a wish to light your lantern." under the wish field for 3 s.
-- **After each action:** the menu slides down and away over 0.6 s. The lantern moves to the centre and grows 1.4 times over 0.8 s. The screen becomes Charging. The visitor's choices are kept for this visit until the lantern is released, so going back restores them.
+- **After each action:** the menu slides away over 0.6 s, the side panels outwards and the wish row down. The lantern settles at the middle of the screen over 0.8 s, growing to 1.4 times the base lantern size, or keeping its size if the preview was already bigger. The screen becomes Charging. The visitor's choices are kept for this visit until the lantern is released, so going back restores them.
 
 ### 13. Charging lantern
 
@@ -216,6 +217,7 @@ Each part lists what it shows, its exact words, what the visitor can do with it,
 | Warming | "Keep holding. It's getting warmer." | "Keep holding. It's getting warmer." |
 | Warming ended, lantern rose | "Thank you. This wish rose a little higher." for 4 s | Same |
 | Warming ended, lantern became a star | "Your warmth carried this wish to the stars." for 4 s | Same |
+| Sky, until the visitor first clicks or scrolls there in this visit (not while a lantern is still rising, and only when no other hint is showing) | "Tap a lantern to read it. Scroll to see higher." | Same |
 
 - **Visitor can:** nothing.
 - **After each action:** the line changes as listed. It disappears when no hint applies.
@@ -272,7 +274,7 @@ Each part lists what it shows, its exact words, what the visitor can do with it,
 
 ### 23. Smoke pop-up
 
-- **Shows:** a soft, curling cloud of smoke, about 320 px wide, that gathers beside the clicked lantern in 0.8 s. It opens on the right of the lantern if there is room, otherwise on the left.
+- **Shows:** a soft cloud of smoke, about 320 px wide, beside the clicked lantern. About 40 soft wisps rise from the lantern, curling as they go, and gather into the cloud in about 1 s; darker wisps sit behind the words so they stay readable. The words then appear out of the smoke. While it hangs there, the smoke drifts gently. It opens on the right of the lantern if there is room, otherwise on the left. After 5 s it evaporates on its own: the words thin away first, then the wisps rise, spread and fade over 1.4 s. The 5 s count waits while the visitor is warming the lantern or holding it, while the temperature sensor is starting to warm, and while the cursor rests on the pop-up, then starts again from the last of these.
 - **Words, from top to bottom:**
   1. Only for a star: "This wish is coming true." in small gold capitals.
   2. The name, for example "Hopeful Seagull".
@@ -293,7 +295,7 @@ Each part lists what it shows, its exact words, what the visitor can do with it,
 The 12 names and wishes for generated lanterns are listed in 03 Backend.
 
 - **Visitor can:** start warming (part 24) if it is someone else's lantern, press Escape, or click empty sky or another lantern.
-- **After each action:** clicking away makes the smoke drift off in 0.6 s. Clicking another lantern closes this pop-up and opens that one. During warming, clicks on other lanterns are ignored until the warming ends.
+- **After each action:** clicking away makes the smoke evaporate in 1.4 s, as it does on its own after 5 s. Clicking another lantern lets this smoke evaporate while new smoke gathers from that one. During warming, clicks on other lanterns are ignored until the warming ends.
 
 ### 24. Warming glow and rise
 
@@ -355,6 +357,21 @@ After the host confirms, the lantern fades out over 1 s, or the sky resets and r
 - **Words:** none.
 - **Visitor can:** nothing.
 - **After each action:** none. It slides a little with the parallax (part 6).
+
+### 31. Phones and small windows
+
+The site works down to 300 × 340 px, with touch as well as the mouse. Below that it shows "Make the window larger to see the whole sky."
+
+- **Phones held upright (windows up to 760 px wide):**
+  - The sidebar becomes a tab bar along the bottom with the same five icons; the gold dot marks the current screen under its icon. Everything that sat at the bottom moves up above it.
+  - Welcome: the title fits the width; the moon sits in the top right corner above the title, smaller, with the star trails circling it; the three large lanterns are smaller and pushed to the edges.
+  - Customize: the lantern is centred in the upper part of the screen. The options share one sheet above the wish row, with a row of tabs above it: Shape, Colour, Pattern, Light, Charm, Name. One option shows at a time, Shape first. The wish row keeps the wish field and a smaller Release button side by side. The keyboard does not open on its own, so the lantern stays in view until the visitor taps the wish field.
+  - Charging: the lantern is centred in the space above the tab bar, never wider than the screen.
+  - Sky: a finger dragged up or down scrolls the sky, and a quick flick keeps it gliding a little. A drag that starts on a lantern opens it but does not count as holding it. The charm filter sits above "Make a wish", and the nudge line above the filter. The pop-up is centred across the screen, above its lantern if there is room, otherwise below it. Constellations are scaled to the screen's width.
+  - Notices stretch across the top.
+- **Phones on their side (windows up to 520 px tall):** the desktop layout, made compact: a narrower sidebar, smaller title, buttons and option panels, and the Sky's charm filter and "Make a wish" along the bottom edge.
+- **Touch everywhere:** tapping works like clicking; pressing and holding the lantern charges it and warms other lanterns, as with the mouse. A long press never opens the phone's own menu, and the page never scrolls or zooms under the finger. Once a finger lifts, nothing keeps reacting to where it was.
+- **The board on a phone:** phones cannot use Web Serial, so the plug icon shows its crossed-out state and the notice reads "The lantern board connects to a computer. Here, press and hold the lanterns with your finger."
 
 ---
 

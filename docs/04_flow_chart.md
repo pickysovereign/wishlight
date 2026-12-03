@@ -56,15 +56,15 @@ flowchart TD
     Q15{"Q15. Cursor within 120 px of a fish?"}
     A20["The fish glow for 1 s, then dissolve into golden specks over 1 s"]
     Q16{"Q16. Lantern or star clicked within 20 px of its body?"}
-    A21["Smoke pop-up in 0.8 s: name, charm meaning, wish, warmth count. Its chime replays"]
+    A21["Smoke rises from the lantern and gathers in 1 s: name, charm meaning, wish, warmth count. Its chime replays"]
     Q17{"Q17. Made this visit, with 0 Home presses since it was released?"}
     A22["The pop-up adds 'This is your wish. The next visitor can warm it.'"]
     Q18{"Q18. Is it a star, at 95% height?"}
     A23["The pop-up adds the title 'This wish is coming true.'"]
-    A24["Wait for a click elsewhere. The pop-up drifts off in 0.6 s"]
+    A24["Wait for a click elsewhere, or 5 s untouched. The pop-up evaporates in 1.4 s"]
     A25["Show the warming hint"]
     Q19{"Q19. Warmth up 0.3 °C from the start point, or mouse held 0.9 s?"}
-    Q20{"Q20. Clicked elsewhere, so the pop-up drifts off in 0.6 s?"}
+    Q20{"Q20. Clicked elsewhere or 5 s untouched, so the pop-up evaporates in 1.4 s?"}
     A26["WARMING: the glow follows the warmth. 1 amber LED per 0.4 °C. Heartbeat every 2 s"]
     Q21{"Q21. All inputs stopped (sensor 0.3 °C below its peak, mouse released), or 30 s passed?"}
     A27["Lift 5% per °C gained, max 20%, never above 95%. Its chime plays. Warmth count + 1. Save"]
@@ -162,7 +162,7 @@ flowchart TD
 | Q17. Made this visit, with 0 Home presses since it was released? | A22 "This is your wish…" | Q18 |
 | Q18. Is it a star, at 95% height? | A23 "This wish is coming true." | A25 Warming hint |
 | Q19. Warmth up 0.3 °C from the start point, or mouse held 0.9 s? | A26 Warming | Q20 |
-| Q20. Clicked elsewhere, so the pop-up drifts off in 0.6 s? | A18 Sky | Q19, keep waiting |
+| Q20. Clicked elsewhere or 5 s untouched, so the pop-up evaporates in 1.4 s? | A18 Sky | Q19, keep waiting |
 | Q21. All inputs stopped (sensor 0.3 °C below its peak, mouse released), or 30 s passed? | A27 Lift | A26, keep warming |
 | Q22. Height now at 95%? | A28 Becomes a star | A18 Sky |
 | Q23. Home chosen: the 1st sidebar icon? | A3 Welcome, the way back to the start | Q24 |
@@ -194,10 +194,10 @@ flowchart TD
 | A18 | SKY: 3 screens tall. Lanterns sway, soft clouds drift slowly past, "Make a wish" button, charm filter (02 Frontend, part 29). |
 | A19 | 9 golden fish cross in 12 s in a loose school, from a new direction each time. |
 | A20 | The fish glow for 1 s, then dissolve into golden specks over 1 s. |
-| A21 | Smoke pop-up in 0.8 s: name, charm meaning, wish, warmth count. Its chime replays. |
+| A21 | Smoke rises from the lantern and gathers in 1 s: name, charm meaning, wish, warmth count. Its chime replays. |
 | A22 | The pop-up adds "This is your wish. The next visitor can warm it." |
 | A23 | The pop-up adds the title "This wish is coming true." |
-| A24 | Wait for a click elsewhere. The pop-up drifts off in 0.6 s. |
+| A24 | Wait for a click elsewhere, or 5 s untouched (not counting while it is warmed or hovered). The pop-up evaporates in 1.4 s. |
 | A25 | Show the warming hint. |
 | A26 | WARMING: the glow follows the warmth. 1 amber LED per 0.4 °C. Heartbeat every 2 s. |
 | A27 | Lift 5% per °C gained, max 20%, never above 95%. Its chime plays. Warmth count + 1. Save. |

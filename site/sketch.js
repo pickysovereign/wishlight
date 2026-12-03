@@ -18,13 +18,18 @@ const SETTINGS = {
   // Welcome
   starsPerScreen: 300,
   skyRipple: 0.06,         // brightness of the rippling light on the sky (the second layer is 60% of this)
+  skyRippleSky: 0.022,     // the same on the Sky screen, where it is fainter
+  constellationLine: 0.18, // brightness of the lines joining the constellations' stars (Sky screen)
   welcomeTrails: 140,      // see-through star-trail arcs circling the moon on Welcome
   trailSpin: 0.012,        // rad/s the clockwise trails turn; the anticlockwise ones turn at 75% of this
   buttonDelay: 1,          // s on Welcome before "Make a wish" appears
   farLanterns: 26,         // tiny, faint decorative lanterns drifting far away
   nearBlur: 2.5,           // px of blur on the large lanterns up front
   // How far each Welcome layer slides (px) as the cursor moves from the centre to an edge.
-  parallax: { stars: 3, moon: 6, far: 9, mid: 16, near: 36 },
+  // Welcome parallax: px each layer slides at the window's edge, back to front
+  parallax: { sky: 5, stars: 8, moon: 14, title: 16, far: 24, mid: 40, near: 80 },
+  parallaxSpring: 38, parallaxDamping: 8.5,   // how the layers follow: a soft spring that settles with a little overshoot
+  parallaxSway: 0.18,      // a slow drift when the cursor is still, as a share of the full range
   shootingMin: 10,         // s between shooting stars (random between min and max)
   shootingMax: 15,
   shootingCrossMin: 2.6,   // s to cross the sky (random between min and max)
@@ -38,6 +43,8 @@ const SETTINGS = {
   // Customize
   floatUp: 1.5,            // s for the default lantern to float up
   shapeMorph: 0.4,         // s for the preview to bend into a new shape
+  previewGrow: 1.6,        // the preview is this much bigger than the base lantern size, if it fits
+  customizeSkyAlpha: 0.22, // the sky's other lanterns, faded behind the preview
   breathPeriod: 4.2,       // s for one slow in-and-out of a "Breathing" light
   wishMax: 80,
   nameMax: 24,
@@ -51,6 +58,9 @@ const SETTINGS = {
   heightBase: 30, heightPerExtra: 6.5, heightMax: 95,
   releaseGlow: 0.5, riseBase: 3, riseExtra: 5,
   inSkyNote: 4,            // s "Your wish is in the sky." stays
+  popupLife: 5,            // s a lantern's pop-up stays before it evaporates (waits while it is being warmed or hovered)
+  smokeGather: 1,          // s for the pop-up's smoke to rise from the lantern and gather
+  smokeFade: 1.4,          // s for it to evaporate
 
   // Light sensor
   coverRatio: 0.4, uncoverRatio: 0.6, confirmTime: 0.2,
@@ -95,10 +105,14 @@ const SETTINGS = {
 
   // Sound
   ambientVolume: 0.3, bellVolume: 0.6,
+  chimeStep: 0.85,         // s between a chime's first two notes; like a lullaby, each later gap drags 12% longer
+  chimeDrag: 0.12,
+  chimeRing: 3,            // s each chime note rings; the last one rings 1.7 times longer
+  chimeEcho: 0.35,         // how loud the chime's soft echo is
 
   // Messages and window
   nudgeShow: 3, nudgeGap: 10, noticeShow: 6,
-  minW: 960, minH: 600,
+  minW: 300, minH: 340,    // below this the site asks for a larger window (phones fit, upright or on their side)
 };
 
 /* =====================================================================
@@ -335,7 +349,8 @@ const S = {
 
   // Welcome
   buttonShown: false,
-  par: { x: 0, y: 0 },      // eased cursor offset for parallax, -1 to 1 each way
+  par: { x: 0, y: 0 },      // springy cursor offset for parallax, about -1 to 1 each way
+  parV: { x: 0, y: 0 },     // how fast that offset is moving
   shootings: [],            // shooting stars in flight (1 to 3 at once)
   sparks: [],               // little bits they shed
   nextShooting: 0,
@@ -364,6 +379,11 @@ const S = {
   lock: null,               // 'charge' | 'warm' | 'rise' | null
   rising: [],               // lanterns animating to a new height
   inSky: null,              // { id, until } for "Your wish is in the sky."
+  skyHintDone: false,       // has this visitor clicked or scrolled on the Sky screen yet?
+  smokes: [],               // the smoke behind the pop-up, and any still evaporating
+  popRect: null,            // where the pop-up is on screen
+  popAt: 0,                 // when the pop-up was last opened or used, for its 5 s life
+  popHover: false,          // the cursor is resting on the pop-up
   intent: 0,                // charm filter: 0 shows every wish, 1 to 4 lights only that charm's
 
   // Fish and clouds
@@ -590,8 +610,27 @@ function markChosen(parentId, n) {
 // --- Customization menu ---
 const painted = { shape: 0, colour: 0 };   // what the shape and pattern pictures last showed
 
+// Phones can't reach the board (Web Serial is for computers), so they get touch wording.
+function noBoardText() {
+  return coarseMQ.matches
+    ? 'The lantern board connects to a computer. Here, press and hold the lanterns with your finger.'
+    : "This browser can't reach the lantern board. Open the site in Chrome or Edge, or use your mouse.";
+}
+
+// On phones the option panels share one sheet; these tabs choose which option it shows.
+function setMenuTab(name) {
+  document.querySelectorAll('.menu-tab').forEach((b) => {
+    const on = b.dataset.tab === name;
+    b.classList.toggle('on', on);
+    b.setAttribute('aria-selected', String(on));
+  });
+  document.querySelectorAll('#menu .field[data-tab]').forEach((f) => f.classList.toggle('on', f.dataset.tab === name));
+}
+
 function buildMenu() {
-  SHAPES.forEach((name, i) => thumbButton('shapes', name, 40, () => setDraft('shape', i + 1)));
+  document.querySelectorAll('.menu-tab').forEach((b) => b.addEventListener('click', () => setMenuTab(b.dataset.tab)));
+  setMenuTab('shape');
+  SHAPES.forEach((name, i) => thumbButton('shapes', name, 52, () => setDraft('shape', i + 1)));
   COLOURS.forEach((c, i) => {
     const b = document.createElement('button');
     b.type = 'button';
@@ -602,9 +641,9 @@ function buildMenu() {
     b.addEventListener('click', () => setDraft('colour', i + 1));
     $('colours').appendChild(b);
   });
-  PATTERNS.forEach((p, i) => thumbButton('patterns', p, 40, () => setDraft('pattern', i + 1)));
+  PATTERNS.forEach((p, i) => thumbButton('patterns', p, 52, () => setDraft('pattern', i + 1)));
   CHARMS.forEach((_, i) => {
-    paintCharmThumb(thumbButton('charms', charmLine(i + 1), 40, () => setDraft('charm', i + 1)), i + 1);
+    paintCharmThumb(thumbButton('charms', charmLine(i + 1), 52, () => setDraft('charm', i + 1)), i + 1);
   });
   // Light: glowing swatches in each light colour, then the two kinds of flicker.
   LIGHTS.forEach((L, i) => {
@@ -741,17 +780,116 @@ function fillPopup(l) {
 function showPopup(l) {
   const el = $('popup');
   fillPopup(l);
-  el.classList.remove('leaving', 'live');
-  void el.offsetWidth;   // restart the smoke animation
+  el.classList.remove('leaving', 'live', 'open');
+  void el.offsetWidth;   // restart the words' fade-in
   el.classList.add('open');
+  // Any smoke still hanging evaporates, and new smoke gathers from this lantern
+  leaveSmoke(nowS());
+  S.smokes.push({ id: l.id, born: nowS(), leaveAt: null, puffs: null, cx: 0, cy: 0 });
+  S.popAt = nowS();
 }
 
 function hidePopup() {
   const el = $('popup');
+  leaveSmoke(nowS());
   if (!el.classList.contains('open')) return;
   el.classList.add('leaving');
   el.classList.remove('open', 'live');
-  setTimeout(() => el.classList.remove('leaving'), 600);
+  setTimeout(() => el.classList.remove('leaving'), 700);
+}
+
+/* --- The smoke behind the pop-up ---
+   About 40 soft puffs drift up from the lantern, curling as they go, and gather into a cloud
+   behind the words in about a second. While it hangs there it drifts gently. When it
+   evaporates, the puffs rise, spread, swell and thin away. Darker puffs sit behind the words
+   so they stay readable. */
+const smokeSprites = {};
+function smokeSprite(kind) {
+  if (smokeSprites[kind]) return smokeSprites[kind];
+  const c = document.createElement('canvas');
+  c.width = c.height = 128;
+  const g = c.getContext('2d');
+  const col = kind === 'dark' ? '14,16,42' : '214,210,238';
+  const grad = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+  grad.addColorStop(0, 'rgba(' + col + ',1)');
+  grad.addColorStop(0.45, 'rgba(' + col + ',0.55)');
+  grad.addColorStop(1, 'rgba(' + col + ',0)');
+  g.fillStyle = grad;
+  g.fillRect(0, 0, 128, 128);
+  smokeSprites[kind] = c;
+  return c;
+}
+
+function leaveSmoke(t) {
+  for (const sm of S.smokes) if (!sm.leaveAt) sm.leaveAt = t;
+}
+
+// Shape the cloud once the pop-up's place on screen is known. Offsets are from its centre.
+function buildSmoke(sm, rect) {
+  const l = byId(sm.id);
+  const r = l ? rtOf(l) : null;
+  const lx = (r && r.sx !== undefined ? r.sx : rect.cx) - rect.cx;   // the lantern, from the pop-up's centre
+  const ly = (r && r.sy !== undefined ? r.sy : rect.cy) - rect.cy;
+  sm.puffs = [];
+  const puff = (dark) => {
+    const ang = rand(0, PI2);
+    const k = Math.sqrt(Math.random()) * (dark ? 0.5 : 0.95);
+    const tx = Math.cos(ang) * k * rect.w * 0.5;
+    const ty = Math.sin(ang) * k * rect.h * 0.5;
+    sm.puffs.push({
+      dark, tx, ty,
+      sx: lx + rand(-18, 18), sy: ly + rand(-6, 30),               // starts at the lantern
+      r0: rand(8, 18), r: (dark ? rand(0.3, 0.42) : rand(0.16, 0.3)) * rect.w,
+      a: dark ? rand(0.32, 0.45) : rand(0.1, 0.2),
+      delay: rand(0, 0.35), curl: rand(20, 55), ph: rand(0, PI2),
+      rise: rand(40, 110), spread: Math.sign(tx || 1) * rand(10, 45),
+    });
+  };
+  for (let i = 0; i < 8; i++) puff(true);     // drawn first, under the light wisps
+  for (let i = 0; i < 32; i++) puff(false);
+}
+
+function drawSmoke(ctx, t) {
+  const rect = S.popRect;
+  S.smokes = S.smokes.filter((sm) => !sm.leaveAt || t - sm.leaveAt < SETTINGS.smokeFade);
+  if (!rect) return;
+  ctx.save();
+  for (const sm of S.smokes) {
+    if (!sm.puffs) buildSmoke(sm, rect);
+    if (!sm.leaveAt) { sm.cx = rect.cx; sm.cy = rect.cy; }      // follow the pop-up while it is open
+    const leave = sm.leaveAt ? clamp((t - sm.leaveAt) / SETTINGS.smokeFade, 0, 1) : 0;
+    const e = easeOut(leave);
+    for (const p of sm.puffs) {
+      const age = t - sm.born - p.delay;
+      if (age <= 0) continue;
+      const g = easeOut(clamp(age / SETTINGS.smokeGather, 0, 1));
+      const swirl = (1 - g) * p.curl;                         // the curl unwinds as it arrives
+      let x = mix(p.sx, p.tx, g) + Math.cos(p.ph + age * 2.2) * swirl + Math.sin(t * 0.6 + p.ph) * 6;
+      let y = mix(p.sy, p.ty, g) + Math.sin(p.ph + age * 2.2) * swirl + Math.cos(t * 0.5 + p.ph * 1.3) * 4;
+      let r = mix(p.r0, p.r, g);
+      let a = p.a * clamp(age / 0.35, 0, 1);
+      if (leave > 0) {
+        x += e * p.spread;
+        y -= e * p.rise;
+        r *= 1 + 0.7 * e;
+        a *= 1 - leave;
+      }
+      if (a <= 0.003) continue;
+      ctx.globalAlpha = a;
+      ctx.drawImage(smokeSprite(p.dark ? 'dark' : 'light'), sm.cx + x - r, sm.cy + y - r, 2 * r, 2 * r);
+    }
+  }
+  ctx.restore();
+}
+
+// The pop-up evaporates on its own popupLife seconds after the visitor last did something with it.
+// The countdown waits while they are warming the lantern, holding it, the sensor is starting to
+// warm, or the cursor rests on the pop-up.
+function updatePopupLife(t) {
+  if (!S.openId) return;
+  const sensorWarming = sensors.tempUsable() && warm.start !== null && sensors.temp >= warm.start + 0.1;
+  if (warm.active || warm.mouseDown || S.popHover || sensorWarming) S.popAt = t;
+  else if (t - S.popAt >= SETTINGS.popupLife) closePopup();
 }
 
 function setPopupLive(gain) {
@@ -804,14 +942,27 @@ function syncIntents() {
 
 function positionPopup(sx, sy, size) {
   const el = $('popup');
+  const W = window.innerWidth;
+  const H = window.innerHeight;
   const w = el.offsetWidth || 320;
   const h = el.offsetHeight || 180;
-  let left = sx + size * 0.9 + 12;
-  if (left + w > window.innerWidth - 20) left = sx - size * 0.9 - w - 12;
-  left = clamp(left, 76, window.innerWidth - w - 10);
-  const top = clamp(sy - h / 2, 70, window.innerHeight - h - 20);
+  let left;
+  let top;
+  if (W - SIDE >= w + size * 1.8 + 60) {
+    // Beside the lantern: on its right if there is room, otherwise on its left
+    left = sx + size * 0.9 + 12;
+    if (left + w > W - 20) left = sx - size * 0.9 - w - 12;
+    top = sy - h / 2;
+  } else {
+    // A narrow phone: centred across the screen, above the lantern if it fits, otherwise below
+    left = (W - w) / 2;
+    top = sy - size * 1.1 - h - 8 >= 60 ? sy - size * 1.1 - h - 8 : sy + size * 1.5 + 8;
+  }
+  left = clamp(left, SIDE + 12, W - w - 10);
+  top = clamp(top, 60, H - BAR - h - 16);
   el.style.left = left + 'px';
   el.style.top = top + 'px';
+  S.popRect = { cx: left + w / 2, cy: top + h / 2, w, h };   // where the smoke gathers
 }
 
 /* =====================================================================
@@ -839,6 +990,22 @@ function startAudio() {
   audio.bellBus = c.createGain();
   audio.bellBus.gain.value = SETTINGS.bellVolume;
   audio.bellBus.connect(audio.master);
+  // Chimes get their own path with a soft, darkening echo, so they linger calmly
+  audio.chimeBus = c.createGain();
+  audio.chimeBus.gain.value = SETTINGS.bellVolume;
+  audio.chimeBus.connect(audio.master);
+  const echo = c.createDelay(2);
+  echo.delayTime.value = 0.6;
+  const echoTone = c.createBiquadFilter();
+  echoTone.type = 'lowpass';
+  echoTone.frequency.value = 1500;
+  const feedback = c.createGain();
+  feedback.gain.value = 0.38;
+  const wet = c.createGain();
+  wet.gain.value = SETTINGS.chimeEcho;
+  audio.chimeBus.connect(echo);
+  echo.connect(echoTone).connect(feedback).connect(echo);
+  echoTone.connect(wet).connect(audio.master);
   startWind();
   audio.started = true;
   audio.nextPad = c.currentTime + 1;
@@ -940,6 +1107,79 @@ function bell(freq, when, dur, vol) {
   o2.stop(when + dur + 0.05);
 }
 
+// A lullaby chime note: a pure tone with a faint octave, a slow soft start, a tiny lazy slide
+// up into its pitch like a sung note, a faint waver, and a long ring.
+function chimeBell(out, freq, when, dur, vol) {
+  const c = audio.ctx;
+  const g = c.createGain();
+  g.gain.setValueAtTime(0.0001, when);
+  g.gain.exponentialRampToValueAtTime(vol, when + 0.09);
+  g.gain.exponentialRampToValueAtTime(vol * 0.5, when + 0.9);
+  g.gain.exponentialRampToValueAtTime(0.0001, when + dur);
+  const waver = c.createOscillator();      // a slow, faint vibrato
+  waver.frequency.value = 4.2;
+  const waverDepth = c.createGain();
+  waverDepth.gain.setValueAtTime(0, when);
+  waverDepth.gain.linearRampToValueAtTime(4, when + 0.8);   // cents
+  waver.connect(waverDepth);
+  [[1, 1], [2, 0.1], [3, 0.035]].forEach(([mult, level]) => {
+    const o = c.createOscillator();
+    o.type = 'sine';
+    o.frequency.value = freq * mult;
+    o.detune.setValueAtTime(-18, when);                     // slide up into the note
+    o.detune.exponentialRampToValueAtTime(-0.5, when + 0.14);
+    waverDepth.connect(o.detune);
+    const og = c.createGain();
+    og.gain.value = level;
+    o.connect(og).connect(g);
+    o.start(when);
+    o.stop(when + dur + 0.05);
+  });
+  waver.start(when);
+  waver.stop(when + dur + 0.05);
+  g.connect(out);
+}
+
+// A lantern's chime, played like a lullaby: unhurried notes that overlap into a melody, each
+// gap dragging a little longer than the last, over a soft low note that swells underneath,
+// with a dreamy echo after. A new chime gently fades out one that is still playing.
+function playLocalChime(n, t) {
+  const c = audio.ctx;
+  if (audio.chimeVoice) {
+    const old = audio.chimeVoice.gain;
+    old.cancelScheduledValues(t);
+    old.setValueAtTime(old.value, t);
+    old.linearRampToValueAtTime(0, t + 0.5);
+  }
+  const voice = c.createGain();
+  voice.connect(audio.chimeBus);
+  audio.chimeVoice = voice;
+
+  const notes = CHIMES[n].notes;
+  const lastRing = SETTINGS.chimeRing * 1.7;
+  let when = t;
+  notes.forEach((name, i) => {
+    const last = i === notes.length - 1;
+    chimeBell(voice, noteFreq(name), when, last ? lastRing : SETTINGS.chimeRing, last ? 0.28 : 0.24);
+    when += SETTINGS.chimeStep * (1 + SETTINGS.chimeDrag * i);
+  });
+  // The low note: the chime's last note two octaves down, as a warm pad
+  const total = when - t + lastRing;
+  const g = c.createGain();
+  g.gain.setValueAtTime(0, t);
+  g.gain.linearRampToValueAtTime(0.07, t + 1.2);
+  g.gain.linearRampToValueAtTime(0, t + total);
+  const lp = c.createBiquadFilter();
+  lp.type = 'lowpass';
+  lp.frequency.value = 700;
+  const o = c.createOscillator();
+  o.type = 'triangle';
+  o.frequency.value = noteFreq(notes[notes.length - 1]) / 4;
+  o.connect(lp).connect(g).connect(voice);
+  o.start(t);
+  o.stop(t + total + 0.1);
+}
+
 // Action sounds on the laptop: only when no board is connected.
 function localSound(kind, arg) {
   if (!audio.started || board.live()) return;
@@ -950,8 +1190,7 @@ function localSound(kind, arg) {
     bell(noteFreq('E5'), t, 0.5, 0.4);
     bell(noteFreq('A4'), t + 0.18, 0.7, 0.4);
   } else if (kind === 'chime') {
-    const notes = CHIMES[arg].notes;
-    notes.forEach((n, i) => bell(noteFreq(n), t + i * 0.2, i === notes.length - 1 ? 1.4 : 0.6, 0.45));
+    playLocalChime(arg, t);
   } else if (kind === 'heart') {
     bell(noteFreq('C4'), t, 0.25, 0.35);
     bell(noteFreq('C4'), t + 0.18, 0.25, 0.3);
@@ -1160,7 +1399,7 @@ async function tryReconnect() {
 async function onPlugClick() {
   startAudio();
   if (board.status === 'unsupported') {
-    notice('nows', "This browser can't reach the lantern board. Open the site in Chrome or Edge, or use your mouse.");
+    notice('nows', noBoardText());
     return;
   }
   if (board.status === 'connected' || board.status === 'connecting') return;
@@ -1180,7 +1419,7 @@ async function onPlugClick() {
 async function initBoard() {
   if (!('serial' in navigator)) {
     board.status = 'unsupported';
-    notice('nows', "This browser can't reach the lantern board. Open the site in Chrome or Edge, or use your mouse.");
+    notice('nows', noBoardText());
     return;
   }
   navigator.serial.addEventListener('connect', () => {
@@ -2130,7 +2369,16 @@ function hitLantern(px, py, sx, sy, s, shape) {
    11. THE SKY: camera, stars, shooting star, lucky phrase,
        golden fish, clouds and the height bar
    ===================================================================== */
-const SIDE = 64;
+// The sidebar's width on the left, and the tab bar's height at the bottom on phones.
+// Both come from style.css (--side and the sidebar itself), read again whenever the window changes.
+let SIDE = 64;
+let BAR = 0;
+const narrowMQ = window.matchMedia('(max-width: 760px)');
+const coarseMQ = window.matchMedia('(pointer: coarse)');   // a finger rather than a mouse
+function readLayout() {
+  SIDE = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--side')) || 0;
+  BAR = narrowMQ.matches ? $('sidebar').offsetHeight : 0;
+}
 const worldH = () => window.innerHeight * SETTINGS.skyScreens;
 const maxView = () => worldH() - window.innerHeight;
 const camTop = () => worldH() - window.innerHeight - S.view;
@@ -2289,7 +2537,8 @@ function makeRippleTile() {
 }
 
 // top and bottom: where the sky's top and bottom are on screen, so the sky scrolls with the view.
-function skyGradient(ctx, top, bottom, t = 0) {
+// dx slides the painting sideways (Welcome parallax); ripple is how bright the rippling light is.
+function skyGradient(ctx, top, bottom, t = 0, dx = 0, ripple = SETTINGS.skyRipple) {
   const W = window.innerWidth;
   const H = window.innerHeight;
   const g = ctx.createLinearGradient(0, top, 0, bottom);
@@ -2306,18 +2555,18 @@ function skyGradient(ctx, top, bottom, t = 0) {
     ripplePattern = ctx.createPattern(makeRippleTile(), 'repeat');
   }
   // Brush marks and grain, fixed to the sky
-  paintPattern.setTransform(new DOMMatrix().translate(0, top));
+  paintPattern.setTransform(new DOMMatrix().translate(dx, top));
   ctx.fillStyle = paintPattern;
   ctx.fillRect(0, 0, W, H);
   // Rippling light: two copies drifting different ways, so it shimmers slowly like water
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
-  ctx.globalAlpha = SETTINGS.skyRipple;
+  ctx.globalAlpha = ripple;
   ctx.fillStyle = ripplePattern;
-  ripplePattern.setTransform(new DOMMatrix().translate(t * 6, top + t * 3).scale(2));
+  ripplePattern.setTransform(new DOMMatrix().translate(dx + t * 6, top + t * 3).scale(2));
   ctx.fillRect(0, 0, W, H);
-  ctx.globalAlpha = SETTINGS.skyRipple * 0.6;
-  ripplePattern.setTransform(new DOMMatrix().translate(-t * 5, top - t * 2).rotate(28).scale(2.6));
+  ctx.globalAlpha = ripple * 0.6;
+  ripplePattern.setTransform(new DOMMatrix().translate(dx - t * 5, top - t * 2).rotate(28).scale(2.6));
   ctx.fillRect(0, 0, W, H);
   ctx.restore();
 }
@@ -2384,8 +2633,7 @@ function drawTrails(ctx, t) {
   const W = window.innerWidth;
   const H = window.innerHeight;
   if (!trailLayers || trailLayers.key !== W + 'x' + H) buildTrailLayers(W, H);
-  const cx = W * 0.86 + parX('moon');
-  const cy = H * 0.19 + parY('moon');
+  const { x: cx, y: cy } = moonSpot();
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
   for (const L of trailLayers.layers) {
@@ -2457,8 +2705,8 @@ function makeScenery() {
   }));
   // Placed by hand for the composition: away from the title, the button and the moon.
   scenery.near = [
-    { look: { shape: 1, colour: 1, pattern: 3, charm: 1, light: 1, flicker: 2 }, x: 0.12, y: 0.52, size: 2.3, phase: 1.2 },
-    { look: { shape: 3, colour: 3, pattern: 5, charm: 2, light: 1, flicker: 1 }, x: 0.94, y: 0.6, size: 2.0, phase: 4.1 },
+    { look: { shape: 1, colour: 1, pattern: 3, charm: 1, light: 1, flicker: 2 }, x: 0.15, y: 0.52, size: 2.3, phase: 1.2 },
+    { look: { shape: 3, colour: 3, pattern: 5, charm: 2, light: 1, flicker: 1 }, x: 0.905, y: 0.6, size: 2.0, phase: 4.1 },
     { look: { shape: 6, colour: 4, pattern: 1, charm: 5, light: 3, flicker: 1 }, x: 0.2, y: 0.13, size: 1.3, phase: 2.6 },
   ];
   scenery.moonPhase = moonPhase(new Date());
@@ -2472,32 +2720,49 @@ function moonPhase(date) {
   return (((days / synodic) % 1) + 1) % 1;
 }
 
-// Ease the parallax towards the cursor's offset from the centre (none until the cursor moves,
-// and none for visitors who ask their system for less motion).
+// The parallax follows the cursor's offset from the centre on a soft spring, so the layers
+// glide after it and settle with a little overshoot. When the cursor is still, a slow sway
+// keeps the scene breathing. None of this for visitors who ask their system for less motion.
 const reduceMotion = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
-function updateParallax(dt) {
+let titleEl = null;
+function updateParallax(dt, t) {
   const W = window.innerWidth;
   const H = window.innerHeight;
   let tx = 0;
   let ty = 0;
-  if (S.mx > -900 && !reduceMotion.matches) {
-    tx = clamp((S.mx - (SIDE + W) / 2) / ((W - SIDE) / 2), -1, 1);
-    ty = clamp((S.my - H / 2) / (H / 2), -1, 1);
+  if (!reduceMotion.matches) {
+    if (S.mx > -900) {
+      tx = clamp((S.mx - (SIDE + W) / 2) / ((W - SIDE) / 2), -1, 1);
+      ty = clamp((S.my - H / 2) / (H / 2), -1, 1);
+    }
+    tx = clamp(tx + SETTINGS.parallaxSway * Math.sin(t * 0.21), -1, 1);
+    ty = clamp(ty + SETTINGS.parallaxSway * Math.sin(t * 0.17 + 1.3), -1, 1);
   }
-  const k = Math.min(1, dt * 2.5);
-  S.par.x += (tx - S.par.x) * k;
-  S.par.y += (ty - S.par.y) * k;
+  const step = Math.min(dt, 0.05);
+  const k = SETTINGS.parallaxSpring;
+  const c = SETTINGS.parallaxDamping;
+  S.parV.x += ((tx - S.par.x) * k - S.parV.x * c) * step;
+  S.parV.y += ((ty - S.par.y) * k - S.parV.y * c) * step;
+  S.par.x += S.parV.x * step;
+  S.par.y += S.parV.y * step;
+  // The title floats at its own depth, between the moon and the far lanterns
+  if (!titleEl) titleEl = $('title');
+  titleEl.style.transform = 'translate(' + parX('title').toFixed(1) + 'px,' + parY('title').toFixed(1) + 'px)';
 }
 // The shift for a layer: it moves against the cursor, as if the visitor leaned to look around.
 const parX = (layer) => -S.par.x * SETTINGS.parallax[layer];
-const parY = (layer) => -S.par.y * SETTINGS.parallax[layer] * 0.6;
+const parY = (layer) => -S.par.y * SETTINGS.parallax[layer] * 0.75;
 
-function drawMoon(ctx, t) {
+// Where the moon sits on Welcome. On phones it moves up into the corner, above the title, and is smaller.
+function moonSpot() {
   const W = window.innerWidth;
   const H = window.innerHeight;
-  const r = clamp(H * 0.052, 28, 54);
-  const x = W * 0.86 + parX('moon');
-  const y = H * 0.19 + parY('moon');
+  if (narrowMQ.matches) return { x: W * 0.84 + parX('moon'), y: H * 0.06 + parY('moon'), r: clamp(W * 0.085, 24, 38) };
+  return { x: W * 0.86 + parX('moon'), y: H * 0.19 + parY('moon'), r: clamp(H * 0.052, 28, 54) };
+}
+
+function drawMoon(ctx, t) {
+  const { x, y, r } = moonSpot();
   const p = scenery.moonPhase;
   const k = Math.cos(p * PI2);              // 1 at new moon, 0 at the quarters, -1 at full
   const lit = (1 - k) / 2;                  // share of the disc that is lit
@@ -2589,11 +2854,14 @@ function drawNearLanterns(ctx, t) {
   const s0 = skyLanternSize();
   const dx = parX('near');
   const dy = parY('near');
+  const narrow = narrowMQ.matches;   // on phones: smaller, pushed to the edges, the top one above the title
   for (const n of scenery.near) {
+    const nx = narrow ? (n.x < 0.5 ? n.x - 0.06 : n.x + 0.04) : n.x;
+    const ny = narrow && n.y < 0.3 ? 0.05 : n.y;
     drawLantern(ctx, n.look, {
-      x: n.x * W + dx,
-      y: n.y * H + Math.sin(t * 0.45 + n.phase) * 6 + dy,
-      s: s0 * n.size,
+      x: nx * W + dx,
+      y: ny * H + Math.sin(t * 0.45 + n.phase) * 6 + dy,
+      s: s0 * n.size * (narrow ? 0.55 : 1),
       glow: 1,
       alpha: 0.92,
       angle: Math.sin(t * 0.4 + n.phase) * 0.035,
@@ -3697,6 +3965,7 @@ function goTo(screen, quiet) {
 
 function enterWelcome() {
   S.visit = makeId('visit');      // a new visit begins
+  S.skyHintDone = false;          // so the next visitor sees how to explore the sky
   S.draft = null;
   S.buttonShown = false;
   S.lucky = null;
@@ -3726,7 +3995,8 @@ function enterCustomize(fromCharging) {
   setTimeout(() => {
     if (S.screen !== 'customize') return;
     $('menu').classList.add('open');
-    $('wish').focus({ preventScroll: true });
+    // With a mouse, start typing at once. On a phone, don't pop the keyboard up over the lantern.
+    if (!coarseMQ.matches) $('wish').focus({ preventScroll: true });
   }, S.previewFrom.dur * 1000);
 }
 
@@ -4126,7 +4396,9 @@ function updateSkyHint(t) {
     else setHint('Press and hold this lantern to send it your warmth.');
     return;
   }
-  setHint('');
+  // Until the visitor first clicks or scrolls on the Sky screen in this visit, show how to explore it.
+  // It waits while a just-released lantern is still rising.
+  setHint(!S.skyHintDone && !S.lock ? 'Tap a lantern to read it. Scroll to see higher.' : '');
 }
 
 /* ---------- New default lanterns, every 3 minutes on the site ---------- */
@@ -4203,9 +4475,100 @@ const isRising = (l) => S.rising.some((j) => j.id === l.id);
 
 function drawSkyBackground(ctx, t, starDim) {
   const top = camTop();
-  skyGradient(ctx, -top, worldH() - top, t);
+  const onSky = S.screen === 'sky';
+  skyGradient(ctx, -top, worldH() - top, t, 0, onSky ? SETTINGS.skyRippleSky : SETTINGS.skyRipple);
   const wh = worldH();
   drawStars(ctx, skyStars, t, (y) => y * wh - top, starDim);
+  if (onSky) drawConstellations(ctx, t);
+}
+
+// --- Constellations on the Sky screen ---
+// Six real star patterns, two for each screen of the tall sky, fixed to it so they scroll.
+// Each star is [x, y, brightness 1 to 3, tint] inside a square box, size times the window
+// height, centred at x across the sky (left of the sidebar to the right edge) and y down it.
+const CONSTELLATIONS = [
+  { name: 'Big Dipper', x: 0.26, y: 0.08, size: 0.34,
+    stars: [[0, 0.15, 2], [0.17, 0.05, 1], [0.3, 0.08, 1], [0.45, 0.12, 2], [0.5, 0.32, 1], [0.74, 0.34, 1], [0.71, 0.12, 1]],
+    lines: [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 6], [6, 3]] },
+  { name: 'Cassiopeia', x: 0.72, y: 0.21, size: 0.26,
+    stars: [[0, 0.12, 2], [0.22, 0.38, 1], [0.44, 0.16, 1], [0.64, 0.4, 2], [0.88, 0.06, 2]],
+    lines: [[0, 1], [1, 2], [2, 3], [3, 4]] },
+  { name: 'Cygnus', x: 0.3, y: 0.42, size: 0.34,
+    stars: [[0.5, 0, 1], [0.5, 0.33, 1], [0.5, 0.62, 2], [0.5, 0.88, 2], [0.14, 0.42, 2], [0.86, 0.24, 2]],
+    lines: [[0, 1], [1, 2], [2, 3], [4, 1], [1, 5]] },
+  { name: 'Lyra', x: 0.74, y: 0.55, size: 0.2,
+    stars: [[0.2, 0, 1], [0.42, 0.28, 3], [0.66, 0.34, 3], [0.6, 0.78, 2], [0.36, 0.72, 2]],
+    lines: [[0, 1], [0, 2], [1, 2], [2, 3], [3, 4], [4, 1]] },
+  { name: 'Orion', x: 0.26, y: 0.75, size: 0.36,
+    stars: [[0.36, 0, 3], [0.14, 0.12, 1, 'red'], [0.58, 0.16, 2], [0.3, 0.46, 2], [0.38, 0.43, 2], [0.46, 0.4, 2], [0.2, 0.82, 2], [0.64, 0.78, 1]],
+    lines: [[0, 1], [0, 2], [1, 3], [2, 5], [3, 4], [4, 5], [3, 6], [5, 7]] },
+  { name: 'Scorpius', x: 0.72, y: 0.87, size: 0.4,
+    stars: [[0.05, 0, 2], [0, 0.14, 2], [0.12, 0.08, 2], [0.24, 0.22, 2], [0.3, 0.36, 1, 'red'], [0.36, 0.5, 2], [0.44, 0.66, 2],
+      [0.56, 0.78, 2], [0.7, 0.8, 2], [0.8, 0.7, 2], [0.76, 0.58, 3]],
+    lines: [[1, 2], [0, 2], [2, 3], [3, 4], [4, 5], [5, 6], [6, 7], [7, 8], [8, 9], [9, 10]] },
+];
+
+function drawConstellations(ctx, t) {
+  const W = window.innerWidth;
+  const H = window.innerHeight;
+  const top = camTop();
+  const wh = worldH();
+  ctx.save();
+  ctx.lineCap = 'round';
+  for (const c of CONSTELLATIONS) {
+    const sz = c.size * Math.min(H, W * 1.2);   // smaller on a narrow phone, so they fit across it
+    const cx = SIDE + c.x * (W - SIDE);
+    const cy = c.y * wh - top;
+    if (cy + sz < -20 || cy - sz > H + 20) continue;   // not in this part of the sky
+    const pts = c.stars.map(([sx, sy]) => [cx + (sx - 0.5) * sz, cy + (sy - 0.5) * sz]);
+
+    // Fine lines that stop just short of each star, breathing very slowly
+    const lineA = SETTINGS.constellationLine * (0.8 + 0.2 * Math.sin(t * 0.6 + c.x * 9));
+    ctx.strokeStyle = 'rgba(190,210,255,' + lineA.toFixed(3) + ')';
+    ctx.lineWidth = 0.8;
+    ctx.beginPath();
+    for (const [a, b] of c.lines) {
+      const [x1, y1] = pts[a];
+      const [x2, y2] = pts[b];
+      const d = Math.hypot(x2 - x1, y2 - y1);
+      if (d < 14) continue;
+      const ux = (x2 - x1) / d;
+      const uy = (y2 - y1) / d;
+      ctx.moveTo(x1 + ux * 6, y1 + uy * 6);
+      ctx.lineTo(x2 - ux * 6, y2 - uy * 6);
+    }
+    ctx.stroke();
+
+    // The stars: a soft halo, a bright core, and a small four-point sparkle on the brightest
+    c.stars.forEach(([, , mag, tint], i) => {
+      const [x, y] = pts[i];
+      const r = [0, 2.3, 1.7, 1.2][mag];
+      const tw = 0.75 + 0.25 * Math.sin(t * (0.8 + i * 0.13) + i * 2.1 + c.x * 5);
+      const col = tint === 'red' ? '255,176,140' : '255,246,226';
+      const halo = ctx.createRadialGradient(x, y, 0, x, y, r * 5);
+      halo.addColorStop(0, 'rgba(' + col + ',' + (0.35 * tw).toFixed(3) + ')');
+      halo.addColorStop(1, 'rgba(' + col + ',0)');
+      ctx.fillStyle = halo;
+      ctx.beginPath();
+      ctx.arc(x, y, r * 5, 0, PI2);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(' + col + ',' + (0.95 * tw).toFixed(3) + ')';
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, PI2);
+      ctx.fill();
+      if (mag === 1) {
+        const L = r * 4.5;
+        ctx.strokeStyle = 'rgba(' + col + ',' + (0.4 * tw).toFixed(3) + ')';
+        ctx.beginPath();
+        ctx.moveTo(x - L, y);
+        ctx.lineTo(x + L, y);
+        ctx.moveTo(x, y - L);
+        ctx.lineTo(x, y + L);
+        ctx.stroke();
+      }
+    });
+  }
+  ctx.restore();
 }
 
 // All lanterns in the tall sky. alphaMul fades them behind Customize and Charging.
@@ -4300,15 +4663,47 @@ function previewOutline(t) {
   return blendOutline(S.shapeFrom, S.draft.shape, easeInOut(clamp(k, 0, 1)));
 }
 
-// Where the preview rests: 40% down the screen, moved up and made smaller if the menu would
-// cover it. Uses the tallest shape's reach, so changing shape never makes it jump.
+// Where the preview rests: centred in the space above the wish row. The side panels are centred
+// on the same line (the CSS variable --stage-mid), so the lantern's body sits level with them.
+// It is as big as fits between the top and the wish row and between the two panels, using the
+// tallest and widest shapes' reach, so changing shape never makes it jump.
+let stageMidPx = -1;
 function previewSpot() {
-  const H = window.innerHeight;
+  const W = window.innerWidth;
   const above = 0.86;                  // Tall's top, cap and loop
   const below = 1.28;                  // Tall's bottom, charm and tassel
-  const menuTop = H - $('menu').offsetHeight - 10;
-  const s = Math.min(previewSize(), (menuTop - 16) / (above + below));
-  return { y: clamp(H * 0.4, above * s + 16, menuTop - below * s), s };
+  const half = 0.62;                   // Star's half-width
+  const menu = $('menu');
+  if (narrowMQ.matches) {
+    // Phones: the whole lantern, cap to tassel, centred in the space above the option tabs
+    const top = 24;
+    const bottom = $('menuTabs').offsetTop - 12;
+    const s = Math.min(previewSize() * SETTINGS.previewGrow, (bottom - top) / (above + below), (W / 2 - 16) / half);
+    return { y: top + (bottom - top - (above + below) * s) / 2 + above * s, s };
+  }
+  const wishTop = $('menuWish').offsetTop;   // the menu fills the window, so this is a screen y
+  const left = menu.querySelector('.menu-left');
+  const right = menu.querySelector('.menu-right');
+  const cx = SIDE + (W - SIDE) / 2;
+  const room = Math.min(cx - (SIDE + left.offsetLeft + left.offsetWidth), SIDE + right.offsetLeft - cx) - 18;
+  const y = wishTop / 2;
+  if (Math.abs(y - stageMidPx) > 0.5) {
+    stageMidPx = y;
+    menu.style.setProperty('--stage-mid', y.toFixed(1) + 'px');
+  }
+  const s = Math.min(previewSize() * SETTINGS.previewGrow, (wishTop - 14 - y) / below, (y - 20) / above, room / half);
+  return { y, s };
+}
+
+// A soft darkening towards the edges, so the eye goes to the lantern in the middle.
+function drawFocus(ctx, x, y) {
+  const W = window.innerWidth;
+  const H = window.innerHeight;
+  const g = ctx.createRadialGradient(x, y, H * 0.18, x, y, Math.hypot(W, H) * 0.62);
+  g.addColorStop(0, 'rgba(4,6,22,0)');
+  g.addColorStop(1, 'rgba(4,6,22,0.5)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, W, H);
 }
 
 function drawPreview(ctx, t) {
@@ -4337,7 +4732,9 @@ function chargingGeom(t) {
   const H = window.innerHeight;
   const p = easeInOut(clamp((t - S.chargeAt) / 0.8, 0, 1));
   const from = S.chargeFrom || { y: H * 0.4, s: previewSize() };
-  return { x: SIDE + (W - SIDE) / 2, y: mix(from.y, H * 0.5, p), s: mix(from.s, previewSize() * 1.4, p) };
+  // Grows to 1.4 times the base size, but never shrinks from a preview that was already bigger
+  const grown = Math.min(Math.max(from.s, previewSize() * 1.4), (W - SIDE) / 2 / 0.62 - 20);   // never wider than the screen
+  return { x: SIDE + (W - SIDE) / 2, y: mix(from.y, (H - BAR) * 0.5, p), s: mix(from.s, grown, p) };
 }
 
 function drawChargingLantern(ctx, t) {
@@ -4395,6 +4792,8 @@ function lanternAt(px, py) {
 function setup() {
   const cnv = createCanvas(windowWidth, windowHeight);
   pixelDensity(Math.min(1.5, displayDensity()));
+  cnv.elt.style.touchAction = 'none';   // fingers belong to the sky (drag to scroll, press and hold), not the browser
+  readLayout();
   makeStars();
   makeScenery();
   buildMenu();
@@ -4419,6 +4818,7 @@ function setup() {
 
 function windowResized() {
   resizeCanvas(windowWidth, windowHeight);
+  readLayout();
   S.view = clamp(S.view, 0, maxView());
 }
 
@@ -4436,8 +4836,8 @@ function draw() {
 
   if (S.screen === 'welcome') {
     // Back to front: sky, star trails, stars, moon, far lanterns, saved lanterns, shooting stars, near lanterns.
-    updateParallax(dt);
-    skyGradient(ctx, 0, H, t);
+    updateParallax(dt, t);
+    skyGradient(ctx, parY('sky'), H + parY('sky'), t, parX('sky'));
     drawTrails(ctx, t);
     drawStars(ctx, welcomeStars, t, (y) => y * H + parY('stars'), 1, parX('stars'));
     drawMoon(ctx, t);
@@ -4457,7 +4857,8 @@ function draw() {
     setHint('');
   } else if (S.screen === 'customize') {
     drawSkyBackground(ctx, t, 1);
-    drawSkyLanterns(ctx, t, dt, 0.4, false);
+    drawSkyLanterns(ctx, t, dt, SETTINGS.customizeSkyAlpha, false);
+    drawFocus(ctx, SIDE + (W - SIDE) / 2, previewSpot().y);
     drawPreview(ctx, t);
     setHint('');
   } else if (S.screen === 'charging') {
@@ -4479,14 +4880,16 @@ function draw() {
     drawSkyLanterns(ctx, t, dt, 1, true);
     drawClouds(ctx, t);
     drawFish(ctx, t);
-    drawHeightBar(ctx);
-    updateSkyHint(t);
+    updatePopupLife(t);
     if (S.openId) {
       const l = byId(S.openId);
       const r = l ? rtOf(l) : null;
       if (r && r.sx !== undefined) positionPopup(r.sx, r.sy, r.s);
       else closePopupNow();
     }
+    drawSmoke(ctx, t);
+    drawHeightBar(ctx);
+    updateSkyHint(t);
   }
 
   checkTempNudge();
@@ -4501,13 +4904,20 @@ function draw() {
    ===================================================================== */
 function wireEvents(canvasEl) {
   canvasEl.addEventListener('pointerdown', onPointerDown);
+  canvasEl.addEventListener('contextmenu', (e) => e.preventDefault());   // a long press is a hold, not a menu
   window.addEventListener('pointerup', onPointerUp);
-  window.addEventListener('pointermove', (e) => { S.mx = e.clientX; S.my = e.clientY; markInput(); });
+  window.addEventListener('pointercancel', onPointerUp);
+  window.addEventListener('pointermove', onPointerMove);
+  narrowMQ.addEventListener('change', readLayout);
   window.addEventListener('mouseout', (e) => { if (!e.relatedTarget) onPointerUp(); });
   window.addEventListener('blur', onPointerUp);
   window.addEventListener('wheel', onWheel, { passive: false });
   window.addEventListener('keydown', onKeyDown);
   document.addEventListener('pointerdown', () => startAudio(), true);
+  $('popup').addEventListener('pointerenter', () => { S.popHover = true; });
+  $('popup').addEventListener('pointerleave', () => { S.popHover = false; });
+  // Any click on the Sky screen (a lantern, empty sky, the height bar, a button) ends its hint
+  document.addEventListener('pointerdown', () => { if (S.screen === 'sky') S.skyHintDone = true; }, true);
 
   $('navHome').addEventListener('click', () => { if (!S.lock) enterWelcome(); });
   $('navWish').addEventListener('click', () => {
@@ -4553,6 +4963,10 @@ function onPointerDown(e) {
 
   if (S.screen === 'sky') {
     const H = window.innerHeight;
+    // A finger may be starting to drag the sky up or down (see onPointerMove)
+    if (e.pointerType !== 'mouse') {
+      skyDrag = { id: e.pointerId, y0: y, view0: S.glide ? S.glide.to : S.view, moved: false, lastY: y, lastT: t, v: 0 };
+    }
     if (Math.abs(x - barX()) <= 16 && y >= H * 0.1 - 10 && y <= H * 0.9 + 10) {
       if (S.lock !== 'rise') onBarClick(y);
       return;
@@ -4572,16 +4986,55 @@ function onPointerDown(e) {
   }
 }
 
-function onPointerUp() {
+// Touch scrolling on the Sky screen: once a finger has moved 10 px it drags the sky,
+// and it no longer counts as holding a lantern.
+let skyDrag = null;
+function onPointerMove(e) {
+  S.mx = e.clientX;
+  S.my = e.clientY;
+  markInput();
+  const d = skyDrag;
+  if (!d || e.pointerId !== d.id || S.screen !== 'sky' || S.lock === 'rise') return;
+  const dy = e.clientY - d.y0;
+  if (!d.moved && Math.abs(dy) > 10) {
+    d.moved = true;
+    warm.mouseDown = false;
+    S.skyHintDone = true;
+  }
+  if (!d.moved) return;
+  const t = nowS();
+  d.v = mix(d.v, (e.clientY - d.lastY) / Math.max(0.001, t - d.lastT), 0.35);   // finger speed, smoothed
+  d.lastY = e.clientY;
+  d.lastT = t;
+  S.follow = null;
+  S.glide = null;
+  S.view = clamp(d.view0 + dy, 0, maxView());   // dragging down shows the sky higher up
+}
+
+function onPointerUp(e) {
   if (S.mouseHold || warm.mouseDown) markInput();
   S.mouseHold = false;
   warm.mouseDown = false;
   warm.needMouseUp = false;
+  const d = skyDrag;
+  if (d && (!e || e.pointerId === undefined || e.pointerId === d.id)) {
+    skyDrag = null;
+    // A flick keeps the sky gliding a little further
+    if (d.moved && Math.abs(d.v) > 200 && S.screen === 'sky') {
+      S.glide = { from: S.view, to: clamp(S.view + d.v * 0.35, 0, maxView()), t0: nowS(), dur: 0.6 };
+    }
+  }
+  // A finger stops "hovering" once it lifts, so nothing keeps reacting to where it was
+  if (e && e.pointerType && e.pointerType !== 'mouse') {
+    S.mx = -999;
+    S.my = -999;
+  }
 }
 
 function onWheel(e) {
   markInput();
   if (S.screen !== 'sky' || S.lock === 'rise') return;
+  S.skyHintDone = true;
   e.preventDefault();
   S.follow = null;
   const base = S.glide ? S.glide.to : S.view;

@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <title>A Thousand Lights</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -66,49 +66,60 @@
   <p id="nudge" aria-live="polite"></p>
 
   <!-- Customization menu -->
+  <!-- The lantern is drawn in the middle of the canvas; the menu frames it:
+       the wish and Release below it, the look on the left, the light and meaning on the right. -->
   <section id="menu" aria-label="Customize your lantern">
-    <div class="menu-panel">
-      <div class="col">
-        <label class="field">
-          <span class="label">Your wish</span>
+    <div id="menuWish" class="menu-wish">
+      <div class="field wish-field">
+        <label class="label" for="wish">Your wish</label>
+        <div class="wish-row">
           <input id="wish" type="text" placeholder="I wish…" autocomplete="off" spellcheck="true">
-          <span id="wishCount" class="count">0 / 80</span>
-        </label>
-        <p id="wishMsg" class="field-msg"></p>
-        <label class="field">
-          <span class="label">Signed</span>
-          <input id="signed" type="text" placeholder="Leave empty for a secret name" autocomplete="off">
-        </label>
+          <button id="release" class="glow-btn" type="button">Release</button>
+        </div>
+        <span id="wishCount" class="count">0 / 80</span>
       </div>
-      <div class="col">
-        <div class="field">
-          <div class="field-head"><span class="label">Shape</span><span id="shapePick" class="pick"></span></div>
-          <div id="shapes" class="thumbs" role="group" aria-label="Shape"></div>
-        </div>
-        <div class="field">
-          <div class="field-head"><span class="label">Colour</span><span id="colourPick" class="pick"></span></div>
-          <div id="colours" class="swatches" role="group" aria-label="Colour"></div>
-        </div>
-        <div class="field">
-          <div class="field-head"><span class="label">Light</span><span id="lightPick" class="pick"></span></div>
-          <div class="light-row">
-            <div id="lights" class="swatches" role="group" aria-label="Light colour"></div>
-            <div id="flickers" class="thumbs" role="group" aria-label="Flicker"></div>
-          </div>
-        </div>
+      <p id="wishMsg" class="field-msg"></p>
+    </div>
+    <!-- On phones the two panels share one sheet, and these tabs pick which option shows -->
+    <div id="menuTabs" class="menu-tabs" role="tablist" aria-label="Lantern options">
+      <button class="menu-tab" type="button" role="tab" data-tab="shape">Shape</button>
+      <button class="menu-tab" type="button" role="tab" data-tab="colour">Colour</button>
+      <button class="menu-tab" type="button" role="tab" data-tab="pattern">Pattern</button>
+      <button class="menu-tab" type="button" role="tab" data-tab="light">Light</button>
+      <button class="menu-tab" type="button" role="tab" data-tab="charm">Charm</button>
+      <button class="menu-tab" type="button" role="tab" data-tab="signed">Name</button>
+    </div>
+    <div class="menu-side menu-left" role="group" aria-label="The lantern's look">
+      <div class="field" data-tab="shape">
+        <div class="field-head"><span class="label">Shape</span><span id="shapePick" class="pick"></span></div>
+        <div id="shapes" class="thumbs" role="group" aria-label="Shape"></div>
       </div>
-      <div class="col">
-        <div class="field">
-          <div class="field-head"><span class="label">Pattern</span><span id="patternPick" class="pick"></span></div>
-          <div id="patterns" class="thumbs" role="group" aria-label="Pattern"></div>
-        </div>
-        <div class="field">
-          <div class="field-head"><span class="label">Charm</span><span id="charmPick" class="pick"></span></div>
-          <div id="charms" class="thumbs" role="group" aria-label="Charm"></div>
-        </div>
+      <div class="field" data-tab="colour">
+        <div class="field-head"><span class="label">Colour</span><span id="colourPick" class="pick"></span></div>
+        <div id="colours" class="swatches" role="group" aria-label="Colour"></div>
+      </div>
+      <div class="field" data-tab="pattern">
+        <div class="field-head"><span class="label">Pattern</span><span id="patternPick" class="pick"></span></div>
+        <div id="patterns" class="thumbs" role="group" aria-label="Pattern"></div>
       </div>
     </div>
-    <button id="release" class="glow-btn" type="button">Release</button>
+    <div class="menu-side menu-right" role="group" aria-label="The lantern's light and meaning">
+      <div class="field" data-tab="light">
+        <div class="field-head"><span class="label">Light</span><span id="lightPick" class="pick"></span></div>
+        <div class="light-row">
+          <div id="lights" class="swatches" role="group" aria-label="Light colour"></div>
+          <div id="flickers" class="thumbs" role="group" aria-label="Flicker"></div>
+        </div>
+      </div>
+      <div class="field" data-tab="charm">
+        <div class="field-head"><span class="label">Charm</span><span id="charmPick" class="pick"></span></div>
+        <div id="charms" class="thumbs" role="group" aria-label="Charm"></div>
+      </div>
+      <label class="field" data-tab="signed">
+        <span class="label">Signed</span>
+        <input id="signed" type="text" placeholder="Leave empty for a secret name" autocomplete="off">
+      </label>
+    </div>
   </section>
 
   <!-- Smoke pop-up -->

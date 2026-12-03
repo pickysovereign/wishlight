@@ -52,8 +52,14 @@ const uint32_t HEARTBEAT_EVERY = 2000;   // while warming
 const uint32_t TICK_SLOW       = 600;    // tick spacing at 0% charge
 const uint32_t TICK_FAST       = 150;    // tick spacing at 99% charge
 
+// Chimes: slow like a lullaby, each note fading as it rings (the same pace as the site's bells)
+const uint16_t CHIME_STEP = 850;   // ms from the first note to the second
+const float CHIME_DRAG = 0.12f;    // each later gap drags this much longer than the first
+const uint16_t CHIME_LAST = 2200;  // ms the last note rings
+
 // Buzzer loudness, as PWM duty out of 1023 (512 is the loudest)
 const uint16_t VOL_LOUD = 512;
+const uint16_t VOL_CHIME = 380;
 const uint16_t VOL_TICK = 260;
 const uint16_t VOL_SOFT = 110;
 
@@ -135,7 +141,8 @@ uint16_t sparkleOffset[NUM_LEDS];
 uint32_t sweepStart = 0;
 bool sweepOn = false;
 
-Note soundBuf[12];
+const uint8_t SOUND_MAX = 40;
+Note soundBuf[SOUND_MAX];
 uint8_t soundLen = 0;
 uint8_t soundPos = 0;
 uint32_t noteStart = 0;
@@ -183,7 +190,7 @@ void stopSound() {
 bool soundPlaying() { return soundLen > 0; }
 
 void playSound(const Note *notes, uint8_t count, uint32_t now) {
-  if (count > 12) count = 12;
+  if (count > SOUND_MAX) count = SOUND_MAX;
   for (uint8_t i = 0; i < count; i++) soundBuf[i] = notes[i];
   soundLen = count;
   soundPos = 0;
@@ -191,19 +198,27 @@ void playSound(const Note *notes, uint8_t count, uint32_t now) {
   buzzerNote(soundBuf[0]);
 }
 
-// Each chime note lasts 0.2 s (with a short gap so repeated notes are heard
-// separately), and the last note rings for 0.4 s.
+// A chime, slow like a lullaby: 0.85 s from the first note to the second, each later gap
+// dragging 12% longer, each note fading as it rings like a struck bell, with a short breath
+// of silence before the next. The last note rings for 2.2 s. The buzzer cannot really fade,
+// so each note steps down through softer and softer volumes.
 void playChime(int number, uint32_t now) {
   if (number < 1 || number > 10) return;
   const uint16_t *notes = CHIMES[number - 1];
   int count = 0;
   while (count < 5 && notes[count] != 0) count++;
-  Note seq[12];
+  // Share of the note's time, and share of the full chime volume, for each step of the fade
+  const float shape[4][2] = { { 0.18f, 1.0f }, { 0.22f, 0.6f }, { 0.28f, 0.34f }, { 0.32f, 0.16f } };
+  Note seq[SOUND_MAX];
   uint8_t len = 0;
   for (int i = 0; i < count; i++) {
     bool last = (i == count - 1);
-    seq[len++] = { notes[i], (uint16_t)(last ? 400 : 180), VOL_LOUD };
-    if (!last) seq[len++] = { 0, 20, 0 };
+    uint16_t step = (uint16_t)(CHIME_STEP * (1 + CHIME_DRAG * i));        // dragging as it goes
+    uint16_t ring = last ? CHIME_LAST : step - 60;                        // 60 ms breath between notes
+    for (int k = 0; k < 4; k++) {
+      seq[len++] = { notes[i], (uint16_t)(ring * shape[k][0]), (uint16_t)(VOL_CHIME * shape[k][1]) };
+    }
+    if (!last) seq[len++] = { 0, 60, 0 };
   }
   playSound(seq, len, now);
 }

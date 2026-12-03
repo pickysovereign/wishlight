@@ -247,7 +247,7 @@ No message ever leaves the laptop with a wish, a name or a reading in it.
 | Last fish direction | Whole number 1 to 8 | Empty |
 | View position | Decimal, 0 (bottom) to 2 screens scrolled | 0 |
 | Welcome scenery | The 26 far and 3 near decorative lanterns, and the moon's phase (0 new, 0.5 full) | Made when the page opens; far looks are random each time |
-| Parallax offset | Two decimals, -1 to 1, easing towards the cursor | 0, 0 |
+| Parallax offset and its speed | Two decimals each, about -1 to 1, springing towards the cursor plus a slow sway | 0, 0 |
 | Charm filter | Whole number 0 to 4: 0 shows every wish, 1 to 4 only that charm's | 0, and back to 0 whenever the Sky screen is left |
 | Audio started | True or false | False |
 | Host reset armed | Time of the first Shift+R, or empty | Empty |
@@ -311,7 +311,7 @@ A random name is one word from each list, for example "Clumsy Koi". That gives 1
 
 ### The 10 chimes
 
-All chimes use the pentatonic scale C, D, E, G, A, so any of them sounds calm. Each note lasts 0.2 s, and the last note rings for 0.4 s.
+All chimes use the pentatonic scale C, D, E, G, A, so any of them sounds calm. They are played slowly, like a lullaby: the second note starts 0.85 s after the first, and each later gap drags 12% longer than the first (0.95 s, 1.06 s, 1.16 s), so the melody keeps slowing as it goes. Each note fades as it rings. On the laptop the notes start softly with a tiny slide up into their pitch, like a sung note, waver very slightly, and ring for 3 s so they overlap; the last rings for about 5 s. A warm low note (the last note two octaves down) swells underneath, and a slow, soft echo follows. A new chime gently fades out one that is still playing. On the buzzer each note steps down through softer volumes over its time, with a 60 ms breath before the next, and the last note rings for 2.2 s.
 
 | # | Name | Notes |
 |---|---|---|

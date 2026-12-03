@@ -11,7 +11,8 @@
   --line: rgba(246, 235, 217, 0.16);
   --font-ui: "Cormorant Garamond", Georgia, serif;
   --font-hand: "Dancing Script", cursive;
-  --side: 64px;
+  --side: 64px;                    /* the sidebar's width on the left (0 on phones, where it moves to the bottom) */
+  --bar: 0px;                      /* the bottom tab bar's height on phones */
   --thumb: clamp(34px, 2.9vw, 40px);   /* picture buttons shrink a little on narrow windows */
 }
 
@@ -26,9 +27,14 @@ html, body {
   font-family: var(--font-ui);
   -webkit-font-smoothing: antialiased;
   user-select: none;
+  overscroll-behavior: none;       /* no pull-to-refresh on phones while dragging the sky */
 }
 
-body > canvas { position: fixed; inset: 0; display: block; z-index: 0; }   /* the p5.js sky, not the button pictures */
+body > canvas, main > canvas {   /* the p5.js sky (p5 may wrap it in <main>), not the button pictures */
+  position: fixed; inset: 0; display: block; z-index: 0;
+  touch-action: none;              /* the sky handles touches itself: drag to scroll, press and hold */
+  -webkit-touch-callout: none;
+}
 
 .hidden { display: none !important; }
 
@@ -268,37 +274,82 @@ button { font-family: var(--font-ui); }
 #intents .thumb { width: 36px; height: 36px; border-radius: 9px; }
 #intents .pick { font-size: 16px; }
 
-/* ---------- Customization menu ---------- */
+/* ---------- Customization menu ----------
+   The lantern is the centre of the screen (drawn on the canvas). The menu frames it:
+   the wish and Release in one row below it (the main action), the lantern's look in a
+   panel on the left, its light and meaning on the right. The side panels are lighter,
+   so they read as secondary. Everything slides in once the lantern has arrived. */
 #menu {
   position: fixed;
-  left: var(--side); right: 0; bottom: 0;
+  left: var(--side); right: 0; top: 0; bottom: 0;
   z-index: 14;
+  pointer-events: none;
+  --stage-mid: 44%;                 /* where the lantern's body sits; sketch.js sets it to the middle of the space above the wish row */
+  --side-gap: clamp(16px, 2.6vw, 44px);
+}
+#menu > * {
+  position: absolute;
+  pointer-events: auto;
+  transition: transform 0.6s cubic-bezier(0.2, 0.7, 0.2, 1), opacity 0.5s;
+}
+#menu:not(.open) > * { opacity: 0; pointer-events: none; }
+
+.menu-side {
+  top: var(--stage-mid);
+  width: clamp(310px, 26vw, 380px);
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding: 20px 22px 22px;
+  --thumb: clamp(38px, 3.2vw, 50px);   /* bigger picture buttons in the side panels */
+  border: 1px solid rgba(246, 235, 217, 0.08);
+  border-radius: 18px;
+  background: rgba(12, 14, 38, 0.42);
+  backdrop-filter: blur(12px) saturate(1.15);
+}
+.menu-left { left: var(--side-gap); transform: translateY(-50%); }
+.menu-right { right: var(--side-gap); transform: translateY(-50%); }
+#menu:not(.open) .menu-left { transform: translate(-48px, -50%); }
+#menu:not(.open) .menu-right { transform: translate(48px, -50%); }
+
+/* The wish: the biggest control on the screen, with Release beside it */
+.menu-wish {
+  left: 50%;
+  bottom: clamp(14px, 3vh, 34px);
+  width: min(720px, calc(100% - 48px));
+  transform: translateX(-50%);
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: flex-end;
-  gap: 10px;
-  padding: 0 24px 14px;
-  transform: translateY(calc(100% + 40px));   /* fully below the window, shadow included */
-  pointer-events: none;
-  transition: transform 0.6s cubic-bezier(0.2, 0.7, 0.2, 1);
 }
-#menu.open { transform: none; pointer-events: auto; }
-.menu-panel {
-  width: min(1100px, 100%);
-  display: grid;
-  grid-template-columns: 1.15fr 1fr 1fr;
-  gap: 24px;
-  padding: 14px 22px 18px;
-  border: 1px solid rgba(246, 235, 217, 0.1);
-  border-radius: 18px;
-  background: var(--panel);
-  backdrop-filter: blur(14px) saturate(1.2);
-  box-shadow: 0 -10px 40px rgba(0, 0, 0, 0.3);
+#menu:not(.open) .menu-wish { transform: translate(-50%, 48px); }
+.wish-field { width: 100%; }
+.wish-field > .label { align-self: flex-start; margin-left: 8px; }
+.menu-side input[type="text"] { font-size: 17px; padding: 7px 12px; }   /* the signature is secondary */
+.menu-side .label { font-size: 14px; }
+.menu-side .pick { font-size: 18px; }
+.menu-side .field { gap: 7px; }
+.menu-side .thumbs { gap: 7px; }
+.menu-side .swatch { width: 36px; height: 36px; }
+.menu-side .thumb.flicker { width: 40px; height: 40px; }
+.menu-side .thumb.flicker svg { width: 25px; height: 25px; }
+.wish-row { display: flex; align-items: center; gap: 14px; }
+#menu #wish {
+  flex: 1;
+  min-width: 0;
+  height: 56px;
+  padding: 6px 20px;
+  border-color: rgba(232, 163, 61, 0.45);
+  border-radius: 16px;
+  background: rgba(12, 14, 38, 0.6);
+  backdrop-filter: blur(10px);
+  font-size: 28px;
 }
-.col { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.wish-field .count { right: 232px; }   /* under the wish box's right corner, not under Release */
+.menu-wish .field-msg { align-self: flex-start; margin: 2px 0 0 6px; }
+
 .field { position: relative; display: flex; flex-direction: column; gap: 4px; }
-.label { font-size: 14px; letter-spacing: 0.14em; text-transform: uppercase; opacity: 0.7; }
+.label { font-size: 13px; letter-spacing: 0.16em; text-transform: uppercase; opacity: 0.65; }
 input[type="text"] {
   width: 100%;
   padding: 5px 12px;
@@ -321,7 +372,7 @@ input[type="text"]::placeholder { color: rgba(246, 235, 217, 0.45); }
 
 /* Label with the chosen option's name beside it */
 .field-head { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 10px; }
-.pick { font-size: 17px; font-style: italic; color: var(--gold-soft); white-space: nowrap; }
+.pick { font-size: 16px; font-style: italic; color: var(--gold-soft); white-space: nowrap; }
 
 /* Picture buttons: shapes, patterns and charms (canvas inside, painted by sketch.js) */
 .thumbs { display: flex; gap: 6px; padding: 2px 0; }
@@ -367,9 +418,12 @@ input[type="text"]::placeholder { color: rgba(246, 235, 217, 0.45); }
 .thumb.flicker svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; opacity: 0.7; }
 .thumb.flicker.sel svg { opacity: 1; stroke: var(--gold-soft); }
 
-#release { height: 52px; min-width: 200px; font-size: 23px; flex-shrink: 0; }
+#release { height: 56px; min-width: 200px; font-size: 24px; flex-shrink: 0; }
 
-/* ---------- Smoke pop-up ---------- */
+/* ---------- Smoke pop-up ----------
+   The smoke itself is drawn on the canvas behind this box (sketch.js, drawSmoke): wisps rise
+   from the lantern and gather into a cloud. The words appear out of it once it has gathered,
+   and thin away first when it evaporates. */
 #popup {
   position: fixed;
   left: 0; top: 0;
@@ -377,35 +431,13 @@ input[type="text"]::placeholder { color: rgba(246, 235, 217, 0.45); }
   width: 320px;
   padding: 28px 32px 26px;
   color: var(--text);
-  border-radius: 48% 52% 46% 54% / 40% 44% 56% 60%;
-  background:
-    radial-gradient(ellipse at 28% 26%, rgba(226, 222, 242, 0.22), transparent 58%),
-    radial-gradient(ellipse at 76% 70%, rgba(204, 198, 230, 0.17), transparent 60%),
-    rgba(28, 30, 60, 0.58);
-  backdrop-filter: blur(10px);
-  box-shadow: 0 0 44px 12px rgba(200, 196, 230, 0.12), inset 0 0 32px rgba(255, 255, 255, 0.06);
+  text-shadow: 0 0 14px rgba(10, 12, 34, 0.95), 0 0 4px rgba(10, 12, 34, 0.85);   /* readable over the smoke */
   opacity: 0;
   visibility: hidden;
-  transform: scale(0.86) translateY(10px);
-  filter: blur(10px);
+  transform: translateY(8px);
+  filter: blur(6px);
   pointer-events: none;
-  transition: opacity 0.8s, transform 0.8s, filter 0.8s, visibility 0s linear 0.8s;
-}
-#popup::before {
-  content: "";
-  position: absolute;
-  inset: -18px;
-  z-index: -1;
-  border-radius: inherit;
-  background:
-    radial-gradient(circle at 15% 80%, rgba(210, 206, 235, 0.14), transparent 40%),
-    radial-gradient(circle at 90% 20%, rgba(210, 206, 235, 0.12), transparent 38%);
-  filter: blur(8px);
-  animation: drift 9s ease-in-out infinite alternate;
-}
-@keyframes drift {
-  from { transform: rotate(-4deg) translateX(-6px); }
-  to { transform: rotate(5deg) translateX(8px); }
+  transition: opacity 0.5s, transform 0.5s, filter 0.5s, visibility 0s linear 0.5s;
 }
 #popup.open {
   opacity: 1;
@@ -413,12 +445,13 @@ input[type="text"]::placeholder { color: rgba(246, 235, 217, 0.45); }
   transform: none;
   filter: none;
   pointer-events: auto;
-  transition: opacity 0.8s, transform 0.8s, filter 0.8s, visibility 0s;
+  /* wait for the smoke to gather before the words appear */
+  transition: opacity 0.7s 0.55s, transform 0.7s 0.55s, filter 0.7s 0.55s, visibility 0s;
 }
 #popup.leaving {
-  transform: translateY(-26px) scale(1.06);
-  filter: blur(12px);
-  transition: opacity 0.6s, transform 0.6s, filter 0.6s, visibility 0s linear 0.6s;
+  transform: translateY(-16px);
+  filter: blur(8px);
+  transition: opacity 0.5s, transform 0.7s, filter 0.7s, visibility 0s linear 0.7s;
 }
 #popup p { margin: 0; }
 #popup .p-star { display: none; margin-bottom: 6px; font-size: 14px; letter-spacing: 0.2em; text-transform: uppercase; color: var(--gold); }
@@ -457,3 +490,157 @@ input[type="text"]::placeholder { color: rgba(246, 235, 217, 0.45); }
 }
 .notice.out { transform: translateX(30px); opacity: 0; }
 @keyframes slideIn { from { transform: translateX(30px); opacity: 0; } }
+
+/* The option tabs are only used on phones */
+.menu-tabs { display: none; }
+
+/* Heights follow the visible screen on phones, where the browser's bars come and go
+   (dvh is the visible height; browsers without it keep the vh values above) */
+#title { top: 14dvh; }
+#hint { top: 8dvh; }
+#makeWish { top: 78dvh; }
+#makeWish.sky { top: 88dvh; }
+#nudge { top: calc(78dvh - 66px); }
+#nudge.sky { top: calc(88dvh - 66px); }
+#intents { top: 88dvh; }
+
+/* ---------- Phones, held upright (and other narrow windows) ----------
+   The sidebar becomes a tab bar along the bottom. Everything that sat at the bottom
+   moves up above it. On Customize, the two option panels share one sheet above the
+   wish row, with tabs to pick which option shows, and the lantern sits above them. */
+@media (max-width: 760px) {
+  :root {
+    --side: 0px;
+    --bar: calc(58px + env(safe-area-inset-bottom, 0px));
+    --wish-h: 96px;                /* the wish row on Customize */
+    --sheet-h: 142px;              /* the option sheet above it */
+  }
+
+  #sidebar {
+    top: auto; right: 0; bottom: 0;
+    width: auto; height: var(--bar);
+    flex-direction: row;
+    justify-content: space-around;
+    padding: 0 6px env(safe-area-inset-bottom, 0px);
+    border-right: 0;
+    border-top: 1px solid rgba(246, 235, 217, 0.08);
+    background: rgba(10, 12, 32, 0.72);
+  }
+  .side-group { display: contents; }
+  .side-btn { width: 56px; height: 58px; }
+  .side-btn .tip { display: none; }
+  .side-btn .here { left: 50%; top: auto; bottom: 7px; margin: 0 0 0 -2.5px; }
+  #navPlug .dot { right: 12px; bottom: 13px; }
+
+  #title { top: 12dvh; padding: 0 16px; }
+  #title h1 { font-size: clamp(34px, 10.5vw, 48px); line-height: 1.08; }
+  #title p { font-size: 18px; }
+
+  #hint { top: 5dvh; }
+  #hint p { padding: 0 16px; }
+  #hint .l1 { font-size: 19px; }
+  #hint .l2 { font-size: 15px; }
+  .text-link { font-size: 17px; }
+
+  .glow-btn { height: 52px; min-width: 180px; padding: 0 26px; font-size: 22px; }
+  #makeWish.sky { top: auto; bottom: calc(var(--bar) + 16px); transform: translateX(-50%); }
+
+  #nudge { width: calc(100% - 32px); white-space: normal; text-align: center; font-size: 17px; }
+  #nudge.sky { top: auto; bottom: calc(var(--bar) + 172px); }
+
+  #intents {
+    left: 50%; top: auto;
+    bottom: calc(var(--bar) + 80px);
+    transform: translateX(-50%);
+    align-items: center;
+    padding: 6px 10px 8px;
+  }
+  #intents .thumb { width: 34px; height: 34px; }
+
+  #notices { top: 10px; left: 12px; right: 12px; width: auto; align-items: stretch; }
+  .notice { font-size: 16px; }
+
+  #popup { width: min(320px, calc(100vw - 24px)); padding: 22px 22px 20px; }
+  #popup .p-name { font-size: 20px; }
+  #popup .p-wish { font-size: 22px; }
+  #popup .p-warm, #popup .p-own { font-size: 15px; }
+
+  /* Customize */
+  #menu { bottom: 0; }
+  .menu-wish { bottom: calc(var(--bar) + 10px); width: calc(100% - 24px); }
+  .wish-row { gap: 8px; }
+  #menu #wish { height: 50px; padding: 4px 14px; font-size: 22px; border-radius: 14px; }
+  #release { height: 50px; min-width: 104px; padding: 0 18px; font-size: 20px; }
+  .wish-field .count { right: 116px; }
+
+  .menu-tabs {
+    display: flex;
+    left: 12px; right: 12px;
+    bottom: calc(var(--bar) + 12px + var(--wish-h) + var(--sheet-h) + 6px);
+    gap: 4px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .menu-tab {
+    flex: 1 1 auto;
+    padding: 7px 6px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: rgba(12, 14, 38, 0.5);
+    color: var(--text);
+    font-size: 14px;
+    opacity: 0.75;
+    cursor: pointer;
+  }
+  .menu-tab.on { opacity: 1; border-color: var(--gold); color: var(--gold-soft); background: rgba(232, 163, 61, 0.16); }
+
+  .menu-side {
+    top: auto; left: 12px; right: 12px;
+    bottom: calc(var(--bar) + 12px + var(--wish-h));
+    width: auto; height: var(--sheet-h);
+    padding: 12px 14px;
+    transform: none;
+    --thumb: 40px;
+  }
+  #menu:not(.open) .menu-left, #menu:not(.open) .menu-right { transform: translateY(40px); }
+  .menu-side .field { display: none; }
+  .menu-side .field.on { display: flex; }
+  .menu-side:not(:has(.field.on)) { display: none; }
+}
+
+/* ---------- Phones on their side (and other short windows) ----------
+   The desktop layout, made compact to fit the short height. */
+@media (max-height: 520px) and (min-width: 761px) {
+  :root { --side: 52px; }
+  #sidebar { padding: 6px 0; }
+  .side-btn { height: 44px; }
+  .side-btn svg { width: 22px; height: 22px; }
+
+  #title { top: 9dvh; }
+  #title h1 { font-size: clamp(30px, 5vw, 46px); }
+  #title p { font-size: 16px; }
+  #hint { top: 4dvh; }
+  #hint .l1 { font-size: 18px; }
+  #hint .l2 { font-size: 14px; }
+
+  .glow-btn { height: 46px; min-width: 170px; font-size: 20px; }
+  #makeWish.sky { top: auto; bottom: 14px; transform: translateX(-50%); }
+  #nudge.sky { top: auto; bottom: 74px; }
+  #intents { top: auto; bottom: 10px; transform: none; padding: 6px 10px 8px; }
+  #intents .thumb { width: 30px; height: 30px; }
+
+  #popup { padding: 18px 22px 16px; }
+  #popup .p-name { font-size: 19px; }
+  #popup .p-wish { font-size: 20px; margin-bottom: 8px; }
+
+  .menu-side { width: clamp(220px, 27vw, 290px); gap: 8px; padding: 10px 12px; --thumb: 30px; }
+  .menu-side .label { font-size: 11px; }
+  .menu-side .pick { font-size: 14px; }
+  .menu-side .field { gap: 4px; }
+  .menu-side .swatch { width: 26px; height: 26px; }
+  .menu-side .thumb.flicker { width: 32px; height: 32px; }
+  .menu-side input[type="text"] { font-size: 15px; padding: 4px 10px; }
+  .menu-wish { bottom: 8px; }
+  #menu #wish { height: 44px; font-size: 20px; }
+  #release { height: 44px; font-size: 20px; }
+}
