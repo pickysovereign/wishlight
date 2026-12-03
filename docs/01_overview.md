@@ -41,7 +41,7 @@ A website on one exhibition laptop, driven by a Freenove ESP32-S3 board, where y
 
 | Input | What it reads | How often | What counts |
 |---|---|---|---|
-| Light sensor (photoresistor module) | Brightness from 0 to 4095 | 20 times a second | **Covered** when brightness stays below 40% of the room level for 0.2 s. **Uncovered** when it rises above 60% of the room level for 0.2 s. |
+| Light sensor (photoresistor) | Brightness from 0 to 4095 | 20 times a second | **Covered** when brightness stays below 40% of the room level for 0.2 s. **Uncovered** when it rises above 60% of the room level for 0.2 s. |
 | Temperature sensor (AHT20 on an AHT20 + BMP280 module) | Temperature in °C, to 0.01 °C | 4 times a second | **Warming starts** at 0.3 °C above the start point. **Warming ends** at 0.3 °C below the peak, or after 30 s. |
 | Mouse | Click, press and hold, hover, scroll wheel | Every frame | Holding on a lantern stands in for either sensor. |
 | Keyboard | Typing the wish and name, Enter, Escape, two hidden host keys | On key press | Enter presses Release. Escape closes a pop-up. |
@@ -138,8 +138,8 @@ When all eight sentences in 07 Acceptance checks are true. They test charging, r
 |---|---|
 | Sky height | 3 screens; 0% is the bottom, 100% is the top |
 | Lantern heights | 0% to 95%; stars sit in the top band, 95% to 100% |
-| Golden fish | 9 fish, after 15 s with no input, then every 15 s; cross in 8 s; scatter when the cursor comes within 120 px |
-| Clouds | One every 20 to 40 s, crossing in 25 s at 70% opacity |
+| Golden fish | A school of 9 cartoon fish of different sizes (0.6 to 1.5 times), after 7 s with no input, then every 7 s, up to 3 schools at once; each fish crosses in 12 s along a gently swaying path, strung out in a loose school; a large, flowing, barely visible blue wake behind each that widens, ripples and fades over 2.2 s; when the cursor comes within 120 px, the school slows, glows for 1 s, then dissolves into golden specks over 1 s |
+| Clouds | Always in the sky: 3 per screen of height, soft and blurred, 50% opacity, in moonlit blue tones; each drifts to the right, taking 150 to 260 s to cross the window, and comes back on the left with a new shape |
 | Lantern dangle | Cursor within 60 px makes it swing 3 times wider, settling in 2 s |
 | Lantern click area | 20 px around its body |
 | Pop-up | Appears as smoke in 0.8 s, drifts away in 0.6 s |
@@ -218,7 +218,7 @@ I want to build a site that allows visitors to create a lantern, release a wish 
 
 **Warming.** After clicking someone else's lantern, a hint says something like "Hold the temperature sensor in your hands to help this wish come true". The chosen lantern glows brighter the longer the sensor is held. After letting go, it floats up depending on how warm it got. The same can be done with the mouse by pressing and holding the lantern.
 
-**Idle.** The visitor can do nothing after releasing, or make a new lantern with "Make a wish" at the bottom. With no input, a school of golden fish swims by every 15 seconds in a different direction each time, scattering when the cursor comes near. Lanterns dangle more when the cursor is near. Stars twinkle dimly and clouds sometimes pass in front of the lanterns. [There is no automatic return to Welcome. The visitor uses the Home icon in the sidebar.]
+**Idle.** The visitor can do nothing after releasing, or make a new lantern with "Make a wish" at the bottom. With no input, a school of golden fish swims by every 7 seconds in a different direction each time, glowing and then dissolving when the cursor comes near. Lanterns dangle more when the cursor is near. Stars twinkle dimly and soft clouds drift slowly past in front of the lanterns. [There is no automatic return to Welcome. The visitor uses the Home icon in the sidebar.]
 
 **Memory.** The site stores every lantern made and shows it among the default lanterns whenever the site is opened. A new default lantern appears for every 3 minutes spent on the site, up to 10 defaults, and these are stored too. Hold time on the light sensor sets how high your lantern rises. Warmth on the temperature sensor sets how high other lanterns rise.
 

@@ -8,7 +8,7 @@ This document describes every part the visitor sees and hears. Text in quotation
 
 | Element | Choice |
 |---|---|
-| Sky | A vertical gradient from deep indigo at the top (#0B1033), through midnight blue (#1C2A5E), to a warm violet haze near the bottom (#3A2B4F) |
+| Sky | A hand-painted vertical gradient from deep indigo at the top (#0A1035), through midnight blue (#13215A) and cobalt (#1E3170), to blue-violet (#2C2F6A) and a warm violet haze near the bottom (#3E2C58), with soft brush marks, a fine paper grain and faint rippling light like moonlight on water |
 | Text | Warm white (#F6EBD9) |
 | Accent | Amber gold (#E8A33D) for buttons, the status dot and highlights |
 | Title and interface font | Cormorant Garamond |
@@ -23,7 +23,7 @@ This is the Welcome screen, exactly as it looks when the page opens.
 
 | Time | What is on screen |
 |---|---|
-| 0 s | The night sky gradient fills the window. 300 stars twinkle slowly at different speeds. A soft moon at today's real phase glows in the upper right (part 30). Lanterns hang at three depths: tiny faint ones far away, every saved lantern in the middle, and three large, softly blurred ones up front (part 6). The title "A Thousand Lights" sits in the upper third, with "Light a lantern. Keep a wish alive." under it. The left sidebar is visible at 40% opacity. Ambient music is ready but silent until the first click. |
+| 0 s | The painted night sky fills the window. See-through star trails circle the moon, some turning clockwise and some anticlockwise. 300 stars twinkle slowly at different speeds. A soft moon at today's real phase glows in the upper right (part 30). Lanterns hang at three depths: tiny faint ones far away, every saved lantern in the middle, and three large, softly blurred ones up front (part 6). The title "A Thousand Lights" sits in the upper third, with "Light a lantern. Keep a wish alive." under it. The left sidebar is visible at 40% opacity. Ambient music is ready but silent until the first click. |
 | 1 s | The "Make a wish" button fades in over 1 s, centred at 78% of the screen height. |
 | 10 to 15 s | The first shooting star crosses the sky. Another follows every 10 to 15 s, at a random moment. Sometimes two or three fall together. |
 
@@ -37,7 +37,8 @@ Each part lists what it shows, its exact words, what the visitor can do with it,
 
 ### 1. Night sky
 
-- **Shows:** the gradient, 300 stars per screen height, and slowly drifting distant haze. On the Sky screen the stars twinkle more dimly than on Welcome.
+- **Shows:** the gradient, painted by hand: soft, long brush marks a little lighter or darker than the sky, and a fine grain like pigment on paper. Over it lies a faint web of rippling light, like moonlight on the sea at night: wavy lines that swell, thin and fade out in patches. Two copies of the web drift slowly in different directions, so the light shimmers like water. Then 300 stars per screen height. The painting and the ripples are fixed to the sky, so they scroll with it. On the Sky screen the stars twinkle more dimly than on Welcome.
+- **Welcome only:** about 140 see-through star trails circle the moon, like a long-exposure photo of the night sky. They are thin arcs in pale blue, cyan, blue, violet and pink, each faint at its tail and brightest at its head, some dotted and some ending in a small bright point. Half turn slowly clockwise and half anticlockwise, so the two sets drift past each other.
 - **Words:** none.
 - **Visitor can:** nothing directly. Clicking empty sky closes an open pop-up.
 - **After each action:** clicking empty sky with a pop-up open makes the pop-up drift away as smoke in 0.6 s.
@@ -250,17 +251,17 @@ Each part lists what it shows, its exact words, what the visitor can do with it,
 
 ### 20. Clouds
 
-- **Shows:** a soft, wide cloud bank drifting across the Sky at a random height, one every 20 to 40 s. It takes 25 s to cross and is 70% opaque, so it passes in front of lanterns and hides them for a while.
+- **Shows:** soft, blurred clouds that are always in the Sky, about 3 for each screen of its height, so some are in view wherever the visitor looks. They are painted in moonlit night-blue tones, each puff with a paler cap and a darker lower side, then blurred all over and drawn at 50% opacity, so stars and lanterns show through them. They drift very slowly to the right, nearer (bigger) clouds a little faster, each taking 150 to 260 s to cross the window. A cloud that drifts off the right comes back in on the left with a new random shape. They pass in front of the lanterns, softly veiling them.
 - **Words:** none.
 - **Visitor can:** nothing. Clicks go through clouds to the lanterns behind them.
 - **After each action:** none.
 
 ### 21. Golden fish
 
-- **Shows:** a school of 9 small golden fish with shimmering tails. They appear on the Sky screen after 15 s with no input, then again every 15 s while there is still no input. Each time they enter from a different one of 8 directions and cross the window in 8 s.
+- **Shows:** a loose school of 9 golden fish in a cartoon style: dark outlines, big round eyes, scales and fins drawn with fine lines, and a painterly grain. They come in different sizes, mostly small with a few large ones, and each has a swishing tail and a soft glow. They swim along a gently swaying path in irregular lines, drifting forward and back so they overtake each other. Each leaves a large, flowing wake of blue light, barely visible, that widens, ripples and fades over 2.2 s, with a faint blue-white streak just behind the tail and the odd tiny glint. Where wakes overlap they merge into one soft stream. A school's wake keeps fading after its fish have gone. A school appears on the Sky screen after 7 s with no input, then another every 7 s while there is still no input, so two or three can share the sky. Each time they enter from a different one of 8 directions, and each fish crosses the window in 12 s.
 - **Words:** none.
 - **Visitor can:** move the cursor towards them.
-- **After each action:** when the cursor comes within 120 px of any fish, the school scatters away from it at 3 times its speed and fades out within 1 s. Any input resets the 15 s count.
+- **After each action:** when the cursor comes within 120 px of any fish, that school notices it: the fish slow to a gentle drift and glow warmly for 1 s, then dissolve into drifting golden specks over 1 s. Any input resets the 7 s count.
 
 ### 22. Height bar
 
@@ -389,6 +390,6 @@ When the board is connected, every action sound comes from the buzzer only. The 
 | Click a charm in the filter | Only that kind of wish stays lit; the view may glide to one | No change | No change | Nothing |
 | Warm the sensor or hold someone else's lantern | Lantern glows brighter | Amber fill, 1 LED per 0.4 °C | Heartbeat every 2 s | Nothing yet |
 | Warming ends | Lantern rises, maybe becomes a star | Drains in 2 s, then twinkles | Its chime | New height, warmth count, star |
-| No input for 15 s on Sky | Golden fish swim by | No change | No change | Nothing |
+| No input for 7 s on Sky | Golden fish swim by | No change | No change | Nothing |
 | Click Home | Welcome, new visit | Twinkles | No change | Nothing |
 | 3 minutes more on the site, under 10 defaults | A new lantern rises from the bottom in 6 s | No change | No change | The new default lantern |

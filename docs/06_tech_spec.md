@@ -85,18 +85,30 @@ All parts share the board's ground.
 
 | Part | Part pin | Board pin | Notes |
 |---|---|---|---|
-| Photoresistor module | VCC | 3V3 | Use 3.3 V, never 5 V. The board's analog input cannot take more than 3.3 V. |
-| | GND | GND | |
-| | AO (analog out) | GPIO 1 | Leave DO (digital out) unconnected. |
-| AHT20 + BMP280 module | VCC or VIN | 3V3 | Follow the labels printed on the module, not the wire colours. |
+| Photoresistor on a two-wire cable, with a 10 kΩ resistor built into one wire | Either cable end | 3V3 | Use 3.3 V, never 5 V. The board's analog input cannot take more than 3.3 V. |
+| | Other cable end | GPIO 1 | |
+| 10 kΩ resistor (brown-black-orange) | | Between GPIO 1 and GND | Completes the light sensor: the cable is the top half, this resistor the bottom half. Brighter light gives a higher reading. Because of the cable's built-in resistor, readings top out near 2000 rather than 4095, which is fine because covering is judged against the room level. |
+| AHT20 + BMP280 module | VCC or VIN | 3V3 | Follow the labels printed on the module, not the wire colours. The jumper colours change at the white adapter plug. |
 | | GND | GND | |
 | | SDA | GPIO 41 | |
 | | SCL | GPIO 42 | |
-| WS2812B strip, 10 LEDs | 5V | 5V | Brightness is capped at 40% in the program, so 10 LEDs draw at most about 240 mA, which USB can supply. |
+| WS2812B strip, 10 LEDs | +5V | 5V | Brightness is capped at 40% in the program, so 10 LEDs draw at most about 240 mA, which USB can supply. Follow the pad labels: on this strip a black wire may be on +5V. |
 | | GND | GND | |
-| | DIN (data in) | GPIO 21, through a 330 Ω resistor | The arrows on the strip point away from the board. A 470 µF capacitor across 5V and GND near the strip is recommended. |
-| Passive buzzer | Signal (S or +) | GPIO 14 | |
-| | GND (−) | GND | If the module has a third VCC pin, connect it to 3V3. |
+| | DIN (data in) | GPIO 21, direct | The arrows on the strip point away from the board. No series resistor: the strip and board share USB power, so they switch on and off together. A 470 µF capacitor across 5V and GND is optional at 40% brightness. |
+| Passive buzzer, bare, two legs | + | GPIO 14, through a 22 Ω resistor (red-red-black) | The program sets GPIO 14 to a low drive strength, so the pin stays within its current limit. |
+| | − | GND | |
+
+### Breadboard layout
+
+Two breadboards sit side by side. The board's left pins are in column j of the left breadboard and its right pins in column a of the right breadboard, rows 1 to 20 (GND and 5V in row 1, TX and 3V3 in row 20). "Blue column" means the far-left power column next to the blue line (−), which is ground. The red (+) columns and the two middle power columns stay empty.
+
+| Part | Holes |
+|---|---|
+| Ground line | Jumper from left f1 to the blue column |
+| AHT20 | VDD (black cable wire) to right c20, GND (blue jumper) to the blue column, SDA (red jumper) to left i15, SCL (white jumper) to left i16. The adapter plug came with no pin for VDD, so a male jumper end is pushed into its empty socket. |
+| LED strip | +5V (black) to right b1, GND (green) to the blue column, DIN (white) to left f4 |
+| Light sensor | Brown cable end to right b20, black cable end to left i18. 10 kΩ from left f18 to left e18. Jumper from left a18 to the blue column. |
+| Buzzer | 22 Ω from right e2 to right f2. Buzzer + in right j2, − in right j5, so the body clears column f. Jumper from right f5 to the blue column. |
 
 ### Pins to leave alone on this Freenove board
 

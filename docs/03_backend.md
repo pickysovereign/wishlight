@@ -43,8 +43,8 @@ Nobody logs in.
 | 2 s, while reconnecting | Try to reopen the board's port. |
 | 10 s | Re-measure the room light level, if nobody is charging or warming and the sensor is not covered. |
 | 10 to 15 s, on Welcome | Send a shooting star across, unless the lucky phrase is showing. |
-| 15 s with no input, on Sky | Send the 9 golden fish across, in a direction different from last time. Repeat every 15 s while there is still no input. |
-| 20 to 40 s, on Sky | Send a cloud across. |
+| 7 s with no input, on Sky | Send a school of 9 golden fish across, in a direction different from last time. Repeat every 7 s while there is still no input, with at most 3 schools in the sky at once. |
+| Always, on Sky | Drift the clouds slowly to the right. A cloud that leaves on the right comes back on the left with a new shape. |
 
 ### D. When the visitor finishes something
 

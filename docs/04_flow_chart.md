@@ -50,11 +50,11 @@ flowchart TD
     A16["Show the 'flies tonight but won't be kept' notice for 8 s"]
     A17["The lantern rises in 3 to 8 s and the view follows. LEDs drain in 2 s, then twinkle"]
 
-    A18["SKY: 3 screens tall. Lanterns sway, a cloud every 20 to 40 s, Make a wish button, charm filter"]
-    Q14{"Q14. No input for 15 s?"}
-    A19["9 golden fish cross in 8 s, from a new direction each time"]
+    A18["SKY: 3 screens tall. Lanterns sway, soft clouds drift slowly past, Make a wish button, charm filter"]
+    Q14{"Q14. No input for 7 s?"}
+    A19["9 golden fish cross in 12 s in a loose school, from a new direction each time"]
     Q15{"Q15. Cursor within 120 px of a fish?"}
-    A20["The fish scatter at 3 times their speed and fade out in 1 s"]
+    A20["The fish glow for 1 s, then dissolve into golden specks over 1 s"]
     Q16{"Q16. Lantern or star clicked within 20 px of its body?"}
     A21["Smoke pop-up in 0.8 s: name, charm meaning, wish, warmth count. Its chime replays"]
     Q17{"Q17. Made this visit, with 0 Home presses since it was released?"}
@@ -156,8 +156,8 @@ flowchart TD
 | Q11. Charge above 0%? | A14 Falling notes and drain | Q12 |
 | Q12. "Change my lantern" clicked while the meter is at 0%? | A7 Back to the menu | Q7, keep waiting |
 | Q13. Lantern saved with 0 storage errors? | A17 Rise | A16 Notice, then rise |
-| Q14. No input for 15 s? | A19 Fish | Q16 |
-| Q15. Cursor within 120 px of a fish? | A20 Fish scatter | A18 Sky |
+| Q14. No input for 7 s? | A19 Fish | Q16 |
+| Q15. Cursor within 120 px of a fish? | A20 Fish glow and dissolve | A18 Sky |
 | Q16. Lantern or star clicked within 20 px of its body? | A21 Pop-up | Q23 |
 | Q17. Made this visit, with 0 Home presses since it was released? | A22 "This is your wish…" | Q18 |
 | Q18. Is it a star, at 95% height? | A23 "This wish is coming true." | A25 Warming hint |
@@ -191,9 +191,9 @@ flowchart TD
 | A15 | RELEASE: glow 0.5 s. Height = 30% + 6.5% per extra second, max 95%. Its chime plays. |
 | A16 | Show the "flies tonight but won't be kept" notice for 8 s. |
 | A17 | The lantern rises in 3 to 8 s and the view follows. LEDs drain in 2 s, then twinkle. |
-| A18 | SKY: 3 screens tall. Lanterns sway, a cloud every 20 to 40 s, "Make a wish" button, charm filter (02 Frontend, part 29). |
-| A19 | 9 golden fish cross in 8 s, from a new direction each time. |
-| A20 | The fish scatter at 3 times their speed and fade out in 1 s. |
+| A18 | SKY: 3 screens tall. Lanterns sway, soft clouds drift slowly past, "Make a wish" button, charm filter (02 Frontend, part 29). |
+| A19 | 9 golden fish cross in 12 s in a loose school, from a new direction each time. |
+| A20 | The fish glow for 1 s, then dissolve into golden specks over 1 s. |
 | A21 | Smoke pop-up in 0.8 s: name, charm meaning, wish, warmth count. Its chime replays. |
 | A22 | The pop-up adds "This is your wish. The next visitor can warm it." |
 | A23 | The pop-up adds the title "This wish is coming true." |

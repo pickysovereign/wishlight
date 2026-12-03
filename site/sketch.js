@@ -17,6 +17,9 @@ if (typeof p5 === 'undefined') {
 const SETTINGS = {
   // Welcome
   starsPerScreen: 300,
+  skyRipple: 0.06,         // brightness of the rippling light on the sky (the second layer is 60% of this)
+  welcomeTrails: 140,      // see-through star-trail arcs circling the moon on Welcome
+  trailSpin: 0.012,        // rad/s the clockwise trails turn; the anticlockwise ones turn at 75% of this
   buttonDelay: 1,          // s on Welcome before "Make a wish" appears
   farLanterns: 26,         // tiny, faint decorative lanterns drifting far away
   nearBlur: 2.5,           // px of blur on the large lanterns up front
@@ -64,8 +67,20 @@ const SETTINGS = {
 
   // Sky
   skyScreens: 3,
-  fishCount: 9, fishIdle: 15, fishCross: 8, fishScatter: 120,
-  cloudMin: 20, cloudMax: 40, cloudCross: 25, cloudAlpha: 0.7,
+  fishCount: 9, fishIdle: 7, fishCross: 12, fishMaxSchools: 3,
+  fishNotice: 120,         // px: a cursor this close is noticed by the school
+  fishNoticeGlow: 1,       // s the fish glow after noticing it
+  fishDissolve: 1,         // s they then take to dissolve
+  fishNoticeSlow: 0.4,     // speed while noticing, as a share of their normal speed
+  fishSpread: 0.14,        // the last fish trails the leader by up to 14% of the crossing
+  fishSizeMin: 0.6, fishSizeMax: 1.5, fishLength: 44,   // px nose to tail at size 1, 800 px tall window
+  fishTrail: 2.2,          // s a fish's blue wake lasts before it fades away
+  fishWake: 80,            // px the wake widens to at its end, for a size 1 fish
+  fishWakeGlow: 0.06,      // brightness of the wake right behind a fish: barely there
+  cloudsPerScreen: 3,      // clouds always in the sky, for each screen of its height
+  cloudDriftMin: 150, cloudDriftMax: 260,   // s a cloud takes to drift across the window (big ones are nearer, so faster)
+  cloudAlpha: 0.5,         // half see-through
+  cloudBlur: 0.025,        // softness, as a share of the cloud's width
   dangleRadius: 60, dangleBoost: 3, dangleSettle: 2, hitPad: 20,
   wheelStep: 0.1, barGlide: 1,
   newLanternRise: 6,
@@ -353,11 +368,11 @@ const S = {
 
   // Fish and clouds
   lastInput: 0,
-  fish: null,
+  schools: [],             // schools of golden fish, including the fading wakes of ones that have gone
   nextFish: 0,
   lastFishDir: -1,
-  clouds: [],
-  nextCloud: 0,
+  clouds: [],              // the clouds always drifting across the sky
+  cloudsAt: 0,             // when they last moved
 
   starBoost: -10,           // when the stars last brightened (nudge)
   thanks: null,             // { l1, until } after a warming
@@ -966,6 +981,7 @@ const board = {
   writer: null,
   helloOk: false,
   helloTimer: null,
+  hiRetry: null,
   lastData: 0,
   lostAt: 0,
   retryTimer: null,
@@ -1013,6 +1029,12 @@ async function openPort(port) {
   board.helloOk = false;
   readLoop(port);
   rawSend('HI');
+  // Opening the port can restart the board, which then misses the first greeting. Ask again.
+  clearInterval(board.hiRetry);
+  board.hiRetry = setInterval(() => {
+    if (board.helloOk || board.port !== port) clearInterval(board.hiRetry);
+    else rawSend('HI');
+  }, 800);
   clearTimeout(board.helloTimer);
   board.helloTimer = setTimeout(async () => {
     if (board.helloOk || board.port !== port) return;
@@ -1060,6 +1082,7 @@ async function closePort() {
   board.port = null;
   board.helloOk = false;
   clearTimeout(board.helloTimer);
+  clearInterval(board.hiRetry);
   try { if (board.reader) await board.reader.cancel(); } catch (e) { /* ignore */ }
   try { if (board.writer) board.writer.releaseLock(); } catch (e) { /* ignore */ }
   board.reader = null;
@@ -2139,13 +2162,240 @@ function starH(l) {
   return 95.5 + (n % 40) / 10;
 }
 
-function skyGradient(ctx, top, bottom) {
+// --- The painted night sky ---
+// A deep gradient, then two textures over it: soft gouache-like brush marks with a
+// fine grain, and a faint web of rippling light, like moonlight on water. Each is
+// painted once into a small tile that repeats, so the whole sky costs little to draw.
+let paintPattern = null;
+let ripplePattern = null;
+
+// Draw a mark at (x, y) and at its copies one tile away, so tiles join without seams.
+function wrapDraw(size, x, y, reach, fn) {
+  for (const ox of [-size, 0, size]) {
+    for (const oy of [-size, 0, size]) {
+      const px = x + ox;
+      const py = y + oy;
+      if (px + reach < 0 || px - reach > size || py + reach < 0 || py - reach > size) continue;
+      fn(px, py);
+    }
+  }
+}
+
+function makePaintTile() {
+  const N = 512;
+  const c = document.createElement('canvas');
+  c.width = c.height = N;
+  const g = c.getContext('2d');
+  // Soft, long brush marks, a little lighter or darker than the sky
+  for (let i = 0; i < 70; i++) {
+    const len = rand(60, 220);
+    const th = rand(10, 34);
+    const ang = rand(-0.35, 0.35);
+    const col = Math.random() < 0.5 ? '120,150,230' : '5,10,35';
+    const a = rand(0.025, 0.06);
+    wrapDraw(N, rand(0, N), rand(0, N), len, (px, py) => {
+      g.save();
+      g.translate(px, py);
+      g.rotate(ang);
+      g.scale(len / th, 1);
+      const grad = g.createRadialGradient(0, 0, 0, 0, 0, th);
+      grad.addColorStop(0, 'rgba(' + col + ',' + a + ')');
+      grad.addColorStop(1, 'rgba(' + col + ',0)');
+      g.fillStyle = grad;
+      g.beginPath();
+      g.arc(0, 0, th, 0, PI2);
+      g.fill();
+      g.restore();
+    });
+  }
+  // Fine grain, like pigment on paper
+  const grain = new ImageData(N, N);
+  const d = grain.data;
+  for (let i = 0; i < d.length; i += 4) {
+    const light = Math.random() < 0.5;
+    d[i] = light ? 200 : 0;
+    d[i + 1] = light ? 215 : 0;
+    d[i + 2] = light ? 255 : 20;
+    d[i + 3] = Math.random() * (light ? 14 : 22);
+  }
+  const gc = document.createElement('canvas');
+  gc.width = gc.height = N;
+  gc.getContext('2d').putImageData(grain, 0, 0);
+  g.drawImage(gc, 0, 0);
+  return c;
+}
+
+// Rippling light: the thin borders between wobbly cells, brightest where cells meet,
+// which is how light looks on the bottom of a pool or on the sea at night.
+function makeRippleTile() {
+  const N = 384;
+  const G = 6;                       // cells across the tile
+  const cell = N / G;
+  const pts = [];
+  for (let gy = 0; gy < G; gy++) {
+    for (let gx = 0; gx < G; gx++) pts.push([(gx + rand(0.15, 0.85)) * cell, (gy + rand(0.15, 0.85)) * cell]);
+  }
+  const ph = Array.from({ length: 10 }, () => rand(0, PI2));
+  const img = new ImageData(N, N);
+  const d = img.data;
+  for (let y = 0; y < N; y++) {
+    for (let x = 0; x < N; x++) {
+      // A wave-shaped warp bends the cell borders like ripples. It repeats with the tile.
+      let wx = x + 16 * Math.sin((y / N) * PI2 * 2 + ph[0]) + 9 * Math.sin((x / N) * PI2 * 3 + ph[1]);
+      let wy = y + 16 * Math.sin((x / N) * PI2 * 2 + ph[2]) + 9 * Math.sin((y / N) * PI2 * 3 + ph[3]);
+      wx = ((wx % N) + N) % N;
+      wy = ((wy % N) + N) % N;
+      const cx = Math.floor(wx / cell);
+      const cy = Math.floor(wy / cell);
+      let f1 = 1e9;
+      let f2 = 1e9;
+      for (let j = -1; j <= 1; j++) {
+        for (let i = -1; i <= 1; i++) {
+          const gx = cx + i;
+          const gy = cy + j;
+          const p = pts[((gy + G) % G) * G + ((gx + G) % G)];
+          const px = p[0] + Math.floor(gx / G) * N;   // a neighbour across the edge sits one tile away
+          const py = p[1] + Math.floor(gy / G) * N;
+          const dist = Math.hypot(wx - px, wy - py);
+          if (dist < f1) { f2 = f1; f1 = dist; } else if (dist < f2) f2 = dist;
+        }
+      }
+      // Lines swell and thin from place to place, and fade out in patches, so the web breaks up
+      const width = 1.6 + 3.2 * (0.5 + 0.5 * Math.sin((x / N) * PI2 * 2 + ph[4]) * Math.sin((y / N) * PI2 + ph[5]));
+      const line = Math.exp(-(f2 - f1) / width);
+      const wave = 0.5 + 0.5 * Math.sin((x / N) * PI2 + ph[6]) * Math.sin((y / N) * PI2 * 2 + ph[7]) +
+        0.25 * Math.sin((x / N) * PI2 * 3 + ph[8]) * Math.sin((y / N) * PI2 * 3 + ph[9]);
+      const patch = Math.pow(clamp(wave, 0, 1), 1.6);
+      const k = (y * N + x) * 4;
+      d[k] = 140;
+      d[k + 1] = 190;
+      d[k + 2] = 255;
+      d[k + 3] = 255 * line * patch;
+    }
+  }
+  const raw = document.createElement('canvas');
+  raw.width = raw.height = N;
+  raw.getContext('2d').putImageData(img, 0, 0);
+  // Soften it like wet paint: blur a 3 by 3 block of tiles and keep the middle, so it still tiles
+  const big = document.createElement('canvas');
+  big.width = big.height = N * 3;
+  const bg = big.getContext('2d');
+  bg.filter = 'blur(1.2px)';
+  for (let j = 0; j < 3; j++) for (let i = 0; i < 3; i++) bg.drawImage(raw, i * N, j * N);
+  const c = document.createElement('canvas');
+  c.width = c.height = N;
+  c.getContext('2d').drawImage(big, N, N, N, N, 0, 0, N, N);
+  return c;
+}
+
+// top and bottom: where the sky's top and bottom are on screen, so the sky scrolls with the view.
+function skyGradient(ctx, top, bottom, t = 0) {
+  const W = window.innerWidth;
+  const H = window.innerHeight;
   const g = ctx.createLinearGradient(0, top, 0, bottom);
-  g.addColorStop(0, '#0B1033');
-  g.addColorStop(0.6, '#1C2A5E');
-  g.addColorStop(1, '#3A2B4F');
+  g.addColorStop(0, '#0A1035');
+  g.addColorStop(0.35, '#13215A');
+  g.addColorStop(0.62, '#1E3170');
+  g.addColorStop(0.85, '#2C2F6A');
+  g.addColorStop(1, '#3E2C58');
   ctx.fillStyle = g;
-  ctx.fillRect(0, 0, window.innerWidth, window.innerHeight);
+  ctx.fillRect(0, 0, W, H);
+
+  if (!paintPattern) {
+    paintPattern = ctx.createPattern(makePaintTile(), 'repeat');
+    ripplePattern = ctx.createPattern(makeRippleTile(), 'repeat');
+  }
+  // Brush marks and grain, fixed to the sky
+  paintPattern.setTransform(new DOMMatrix().translate(0, top));
+  ctx.fillStyle = paintPattern;
+  ctx.fillRect(0, 0, W, H);
+  // Rippling light: two copies drifting different ways, so it shimmers slowly like water
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.globalAlpha = SETTINGS.skyRipple;
+  ctx.fillStyle = ripplePattern;
+  ripplePattern.setTransform(new DOMMatrix().translate(t * 6, top + t * 3).scale(2));
+  ctx.fillRect(0, 0, W, H);
+  ctx.globalAlpha = SETTINGS.skyRipple * 0.6;
+  ripplePattern.setTransform(new DOMMatrix().translate(-t * 5, top - t * 2).rotate(28).scale(2.6));
+  ctx.fillRect(0, 0, W, H);
+  ctx.restore();
+}
+
+// --- Star trails on Welcome ---
+// See-through arcs circling the moon, like a long-exposure photo of the night sky.
+// They are painted once onto two big see-through layers centred on the moon: one of
+// clockwise trails and one of anticlockwise trails. Each frame the two layers just
+// turn, in opposite directions, so it costs two image draws however many trails there are.
+const TRAIL_COLOURS = ['200,220,255', '120,215,255', '110,140,255', '170,125,255', '215,130,235'];
+let trailLayers = null;
+
+function buildTrailLayers(W, H) {
+  const reach = Math.hypot(W * 0.9, H * 0.85);   // the farthest corner from the moon, with a margin
+  const R = 0.75;                                 // layer pixels per screen pixel
+  const layer = (dir, count, speed) => {
+    const size = Math.ceil(reach * 2 * R);
+    const c = document.createElement('canvas');
+    c.width = c.height = size;
+    const g = c.getContext('2d');
+    g.scale(R, R);
+    g.translate(reach, reach);
+    g.globalCompositeOperation = 'lighter';
+    g.lineCap = 'round';
+    for (let i = 0; i < count; i++) {
+      const r = Math.sqrt(Math.random()) * (reach - 30) + 30;   // spread evenly over the screen
+      const a0 = rand(0, PI2);
+      const len = Math.min(rand(0.12, 0.55), 700 / r);         // no trail longer than 700 px
+      const col = pickOne(TRAIL_COLOURS);
+      const alpha = rand(0.08, 0.26);
+      const width = rand(0.6, 1.8);
+      g.lineWidth = width;
+      g.setLineDash(Math.random() < 0.2 ? [2, 9] : []);
+      // Faint at the tail, brightest at the head, which leads in the direction of turning
+      const steps = 6;
+      for (let k = 0; k < steps; k++) {
+        const s0 = a0 + dir * len * (k / steps);
+        const s1 = a0 + dir * len * ((k + 1) / steps);
+        g.strokeStyle = 'rgba(' + col + ',' + (alpha * (k + 1)) / steps + ')';
+        g.beginPath();
+        g.arc(0, 0, r, Math.min(s0, s1), Math.max(s0, s1));
+        g.stroke();
+      }
+      // Some trails end in a small bright point, like the star itself
+      if (Math.random() < 0.25) {
+        const ha = a0 + dir * len;
+        g.setLineDash([]);
+        g.fillStyle = 'rgba(235,240,255,' + Math.min(1, alpha * 1.6) + ')';
+        g.beginPath();
+        g.arc(Math.cos(ha) * r, Math.sin(ha) * r, width * 1.1, 0, PI2);
+        g.fill();
+      }
+    }
+    return { canvas: c, reach, speed: dir * speed };
+  };
+  const n = SETTINGS.welcomeTrails;
+  trailLayers = {
+    key: W + 'x' + H,
+    layers: [layer(1, Math.ceil(n / 2), SETTINGS.trailSpin), layer(-1, Math.floor(n / 2), SETTINGS.trailSpin * 0.75)],
+  };
+}
+
+function drawTrails(ctx, t) {
+  const W = window.innerWidth;
+  const H = window.innerHeight;
+  if (!trailLayers || trailLayers.key !== W + 'x' + H) buildTrailLayers(W, H);
+  const cx = W * 0.86 + parX('moon');
+  const cy = H * 0.19 + parY('moon');
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  for (const L of trailLayers.layers) {
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(L.speed * t);                     // positive turns clockwise
+    ctx.drawImage(L.canvas, -L.reach, -L.reach, L.reach * 2, L.reach * 2);
+    ctx.restore();
+  }
+  ctx.restore();
 }
 
 // --- Stars ---
@@ -2650,6 +2900,30 @@ function drawLucky(ctx, t) {
 }
 
 // --- Golden fish ---
+// A loose stream of cartoon fish. Every fish follows the same gently curving
+// path, but with its own delay, place across the stream and slow wobble, so
+// the school strings out, bunches up and lets fish overtake each other.
+// Bodies (fins, scales, grain, eye) are painted once into sprites; the tails
+// are drawn live so they can swish. Each fish leaves a soft shining wake.
+
+// Fish drawing units: nose at x = 50, tail tip at x = -77, body centre near 0.
+const FISH_UNITS = 127;
+const FISH_LOOKS = [
+  { top: '#E0941A', mid: '#FFC53D', belly: '#FFF0B8', line: '#8A4B0C', scale: 'rgba(168,92,12,0.38)',
+    shine: 'rgba(255,246,206,0.6)', fin: 'rgba(255,206,92,0.85)', tailTip: 'rgba(255,222,130,0.6)' },
+  { top: '#D27F16', mid: '#FBB236', belly: '#FFE2A2', line: '#7E420C', scale: 'rgba(150,78,10,0.38)',
+    shine: 'rgba(255,238,190,0.55)', fin: 'rgba(252,190,80,0.85)', tailTip: 'rgba(255,210,120,0.6)' },
+  { top: '#E8AE34', mid: '#FFD666', belly: '#FFF6CF', line: '#946014', scale: 'rgba(178,118,22,0.34)',
+    shine: 'rgba(255,250,222,0.65)', fin: 'rgba(255,220,120,0.85)', tailTip: 'rgba(255,232,150,0.6)' },
+];
+const fishSprites = [];
+
+// Turn angle a towards b by the fraction k, the short way round.
+function turnTowards(a, b, k) {
+  const d = ((((b - a + Math.PI) % PI2) + PI2) % PI2) - Math.PI;
+  return a + d * k;
+}
+
 function spawnFish(t) {
   const W = window.innerWidth;
   const H = window.innerHeight;
@@ -2657,117 +2931,700 @@ function spawnFish(t) {
   do { dir = randInt(0, 7); } while (dir === S.lastFishDir);
   S.lastFishDir = dir;
   const a = (dir * Math.PI) / 4;
-  const vx = Math.cos(a);
-  const vy = Math.sin(a);
+  const ux = Math.cos(a);
+  const uy = Math.sin(a);
   const cx = SIDE + (W - SIDE) / 2 + rand(-0.15, 0.15) * W;
   const cy = H * rand(0.35, 0.65);
   const half = Math.hypot(W, H) * 0.6;
   const members = [];
   for (let k = 0; k < SETTINGS.fishCount; k++) {
-    const r = rand(0, 70);
-    const ang = rand(0, PI2);
-    members.push({ ox: Math.cos(ang) * r, oy: Math.sin(ang) * r, phase: rand(0, PI2), x: 0, y: 0, vx: 0, vy: 0 });
+    members.push({
+      lag: rand(0, SETTINGS.fishSpread),   // how far behind the leader, as a share of the crossing
+      side: rand(-1, 1),                    // place across the stream
+      // mostly small fish, a few big ones
+      size: mix(SETTINGS.fishSizeMin, SETTINGS.fishSizeMax, Math.pow(Math.random(), 1.8)),
+      look: randInt(0, FISH_LOOKS.length - 1),
+      seed: rand(0, 1000), phase: rand(0, PI2),
+      x: NaN, y: NaN, heading: a, flip: ux < -0.25, vx: 0, vy: 0, trail: [], trailAt: -1,
+    });
   }
-  S.fish = {
-    t0: t, ax: cx - vx * half, ay: cy - vy * half, bx: cx + vx * half, by: cy + vy * half,
-    angle: a, speed: (2 * half) / SETTINGS.fishCross, members, scatterAt: null,
-  };
+  members.sort((p, q) => p.size - q.size);   // small fish drawn first, behind the big ones
+  S.schools.push({
+    p: 0,                 // progress along the path, 0 to 1 for the leader
+    rate: 1,              // swimming speed, as a share of normal
+    noticedAt: null,      // when the school noticed the cursor
+    gone: false,          // the fish have left or dissolved; only the wake and glints remain
+    ax: cx - ux * half, ay: cy - uy * half, ux, uy, len: 2 * half,
+    sway: rand(0.06, 0.1) * H, waves: rand(0.8, 1.4), swayPhase: rand(0, PI2),
+    width: 0.07 * H,
+    angle: a, members, sparks: [],
+  });
+}
+
+// The shared path: a straight crossing that sways gently from side to side.
+function fishPath(f, s) {
+  const along = s * f.len;
+  const sway = Math.sin(s * PI2 * f.waves + f.swayPhase) * f.sway;
+  return [f.ax + f.ux * along - f.uy * sway, f.ay + f.uy * along + f.ux * sway];
+}
+
+function ageTrails(f, t) {
+  for (const m of f.members) {
+    while (m.trail.length && t - m.trail[0].t > SETTINGS.fishTrail) m.trail.shift();
+  }
 }
 
 function updateFish(t, dt, mx, my) {
-  const f = S.fish;
-  if (!f) return;
-  if (f.scatterAt === null) {
-    const p = (t - f.t0) / SETTINGS.fishCross;
-    if (p > 1) { S.fish = null; return; }
-    const hx = mix(f.ax, f.bx, p);
-    const hy = mix(f.ay, f.by, p);
-    let near = false;
-    for (const m of f.members) {
-      m.x = hx + m.ox + Math.sin(t * 2 + m.phase) * 6;
-      m.y = hy + m.oy + Math.cos(t * 2.3 + m.phase) * 6;
-      if (Math.hypot(m.x - mx, m.y - my) < SETTINGS.fishScatter) near = true;
-    }
-    if (near) {
-      f.scatterAt = t;
-      for (const m of f.members) {
-        let dx = m.x - mx;
-        let dy = m.y - my;
-        const d = Math.hypot(dx, dy) || 1;
-        dx /= d; dy /= d;
-        m.vx = dx * f.speed * 3;
-        m.vy = dy * f.speed * 3;
-      }
-    }
-  } else {
-    if (t - f.scatterAt > 1) { S.fish = null; return; }
-    for (const m of f.members) { m.x += m.vx * dt; m.y += m.vy * dt; }
-  }
+  const sc = window.innerHeight / 800;
+  for (const f of S.schools) updateSchool(f, t, dt, mx, my, sc);
+  // A school is dropped once its fish are gone and its wake and glints have faded.
+  S.schools = S.schools.filter((f) => !f.gone || f.sparks.length || f.members.some((m) => m.trail.length));
 }
 
-function drawFish(ctx, t) {
-  const f = S.fish;
-  if (!f) return;
-  const alpha = f.scatterAt === null ? 1 : clamp(1 - (t - f.scatterAt), 0, 1);
-  const sc = window.innerHeight / 800;
+// How far a school is into noticing the cursor: the glow rises over 0.3 s and holds,
+// then after fishNoticeGlow the fish dissolve over fishDissolve.
+function fishNoticeState(f, t) {
+  if (f.noticedAt === null) return { glow: 0, alpha: 1, dissolve: 0 };
+  const u = t - f.noticedAt;
+  const d = clamp((u - SETTINGS.fishNoticeGlow) / SETTINGS.fishDissolve, 0, 1);
+  return { glow: clamp(u / 0.3, 0, 1), alpha: 1 - d * d * (3 - 2 * d), dissolve: d };
+}
+
+function updateSchool(f, t, dt, mx, my, sc) {
+  if (!f.gone) {
+    // Swim on; after noticing the cursor, ease down to a gentle drift.
+    const target = f.noticedAt === null ? 1 : SETTINGS.fishNoticeSlow;
+    f.rate += (target - f.rate) * (1 - Math.exp(-dt * 3));
+    f.p += (dt / SETTINGS.fishCross) * f.rate;
+    const crossed = f.p > 1 + SETTINGS.fishSpread + 0.05;
+    const dissolved = f.noticedAt !== null && t - f.noticedAt > SETTINGS.fishNoticeGlow + SETTINGS.fishDissolve;
+    if (crossed || dissolved) f.gone = true;
+  }
+  if (!f.gone) {
+    const st = fishNoticeState(f, t);
+    let near = false;
+    for (const m of f.members) {
+      // Fish slowly drift forward and back in the school, so they overtake each other.
+      const s = f.p - (m.lag + 0.03 * Math.sin(t * 0.5 + m.phase));
+      const [px, py] = fishPath(f, s);
+      const lat = m.side * f.width * (0.75 + 0.35 * Math.sin(s * 9 + m.phase)) +
+        (noise(m.seed, t * 0.4) - 0.5) * 34 * sc;
+      const surge = (noise(m.seed + 50, t * 0.3) - 0.5) * 44 * sc;
+      const x = px - f.uy * lat + f.ux * surge;
+      const y = py + f.ux * lat + f.uy * surge;
+      if (Number.isNaN(m.x)) {
+        m.heading = f.angle;
+      } else if (dt > 0) {
+        m.heading = turnTowards(m.heading, Math.atan2(y - m.y, x - m.x), 1 - Math.exp(-dt * 6));
+      }
+      m.x = x;
+      m.y = y;
+      if (f.noticedAt === null && Math.hypot(m.x - mx, m.y - my) < SETTINGS.fishNotice) near = true;
+    }
+    if (near) f.noticedAt = t;
+
+    // Keep fish upright: flip them when they face left, with a little slack so they don't flicker.
+    // Then record the wake behind each tail, and now and then shed a tiny glint.
+    const unit = (SETTINGS.fishLength / FISH_UNITS) * sc;
+    for (const m of f.members) {
+      const c = Math.cos(m.heading);
+      const s = Math.sin(m.heading);
+      if (m.flip && c > 0.25) m.flip = false;
+      else if (!m.flip && c < -0.25) m.flip = true;
+      const tx = m.x - c * 39 * unit * m.size;
+      const ty = m.y - s * 39 * unit * m.size;
+      if (t - m.trailAt >= 1 / 20) {
+        // nx, ny: the sideways direction the wake ripples in; ph: where this point sits in the ripple
+        m.trail.push({ x: tx, y: ty, t, nx: -s, ny: c, ph: t * 3 + m.phase });
+        m.trailAt = t;
+      }
+      if (f.sparks.length < 160 && Math.random() < dt * 0.5) {
+        f.sparks.push({
+          x: tx, y: ty, vx: -c * 12 + rand(-8, 8), vy: -s * 12 + rand(-8, 8),
+          t0: t, life: rand(0.6, 1.1), r: rand(0.8, 1.8) * sc, gold: false,
+        });
+      }
+      // While dissolving, each fish breaks into golden specks that drift up and fade.
+      if (st.dissolve > 0 && st.dissolve < 1 && f.sparks.length < 160 && Math.random() < dt * 14) {
+        const along = rand(-40, 50) * unit * m.size;
+        const across = rand(-18, 18) * unit * m.size;
+        f.sparks.push({
+          x: m.x + c * along - s * across, y: m.y + s * along + c * across,
+          vx: rand(-14, 14), vy: rand(-22, 4), t0: t, life: rand(0.8, 1.4), r: rand(0.8, 2) * sc, gold: true,
+        });
+      }
+    }
+  }
+  ageTrails(f, t);
+  for (const sp of f.sparks) { sp.x += sp.vx * dt; sp.y += sp.vy * dt; }
+  f.sparks = f.sparks.filter((sp) => t - sp.t0 < sp.life);
+}
+
+function fishBodyPath(g) {
+  g.beginPath();
+  g.moveTo(50, 2);
+  g.bezierCurveTo(48, -13, 30, -24, 8, -23);
+  g.bezierCurveTo(-14, -22, -30, -12, -41, -4);
+  g.lineTo(-41, 4);
+  g.bezierCurveTo(-30, 11, -12, 21, 8, 21);
+  g.bezierCurveTo(30, 21, 47, 14, 50, 2);
+  g.closePath();
+}
+
+function strokeLines(g, lines) {
+  g.beginPath();
+  for (const [x1, y1, x2, y2] of lines) { g.moveTo(x1, y1); g.lineTo(x2, y2); }
+  g.stroke();
+}
+
+// Paint one fish body, facing right, in fish units.
+function paintFishBody(g, look) {
+  g.lineJoin = 'round';
+  g.lineCap = 'round';
+
+  // Fins behind the body: dorsal, pelvic and anal
+  g.fillStyle = look.fin;
+  g.strokeStyle = look.line;
+  g.lineWidth = 2.2;
+  g.beginPath();
+  g.moveTo(2, -22);
+  g.bezierCurveTo(-4, -36, -18, -42, -30, -36);
+  g.bezierCurveTo(-26, -28, -28, -20, -30, -12);
+  g.closePath();
+  g.fill(); g.stroke();
+  g.beginPath();
+  g.moveTo(4, 19);
+  g.bezierCurveTo(-2, 30, -12, 34, -18, 31);
+  g.bezierCurveTo(-14, 26, -12, 22, -12, 17);
+  g.closePath();
+  g.fill(); g.stroke();
+  g.beginPath();
+  g.moveTo(-24, 13);
+  g.bezierCurveTo(-30, 24, -38, 24, -42, 20);
+  g.bezierCurveTo(-38, 16, -36, 12, -34, 9);
+  g.closePath();
+  g.fill(); g.stroke();
+  g.strokeStyle = look.scale;
+  g.lineWidth = 1.4;
+  strokeLines(g, [[0, -21, -6, -36], [-8, -19, -14, -39], [-16, -16, -21, -38], [-24, -13, -27, -33],
+    [-2, 21, -8, 31], [-8, 20, -14, 31], [-28, 13, -34, 21], [-33, 10, -39, 19]]);
+
+  // The body, glowing softly, then shaded from a deeper gold back to a pale belly
+  g.save();
+  g.shadowColor = 'rgba(255,190,70,0.6)';
+  g.shadowBlur = 16;
+  fishBodyPath(g);
+  g.fillStyle = look.mid;
+  g.fill();
+  g.restore();
+  const shade = g.createLinearGradient(0, -24, 0, 22);
+  shade.addColorStop(0, look.top);
+  shade.addColorStop(0.45, look.mid);
+  shade.addColorStop(1, look.belly);
+  fishBodyPath(g);
+  g.fillStyle = shade;
+  g.fill();
+
+  // Texture, kept inside the body: scales, brush strokes and grain
+  g.save();
+  fishBodyPath(g);
+  g.clip();
+  g.strokeStyle = look.scale;
+  g.lineWidth = 1.5;
+  for (let row = 0, y = -18; y <= 16; y += 8.5, row++) {
+    g.globalAlpha = y > 8 ? 0.45 : 1;   // fainter on the pale belly
+    for (let x = -35 + (row % 2) * 5; x <= 16; x += 10) {
+      g.beginPath();
+      g.arc(x + rand(-1, 1), y + rand(-0.8, 0.8), 6, Math.PI * 0.5, Math.PI * 1.5);
+      g.stroke();
+    }
+  }
+  g.globalAlpha = 1;
+  g.strokeStyle = look.shine;
+  g.lineWidth = 2;
+  for (let i = 0; i < 5; i++) {
+    const x = rand(-30, 24);
+    const y = rand(-17, -8);
+    g.beginPath();
+    g.moveTo(x, y);
+    g.quadraticCurveTo(x + 4, y - 1.5, x + 8, y + 0.5);
+    g.stroke();
+  }
+  g.strokeStyle = look.scale;
+  g.lineWidth = 1.6;
+  for (let i = 0; i < 6; i++) {
+    const x = rand(-30, 16);
+    const y = rand(2, 14);
+    g.beginPath();
+    g.moveTo(x, y);
+    g.lineTo(x + 5, y - 2);
+    g.stroke();
+  }
+  for (let i = 0; i < 260; i++) {
+    g.fillStyle = Math.random() < 0.5 ? 'rgba(255,248,220,0.16)' : 'rgba(120,64,8,0.12)';
+    g.fillRect(rand(-42, 50), rand(-24, 22), 1.1, 1.1);
+  }
+  g.restore();
+
+  // Gill, pectoral fin, outline, eye and mouth
+  g.globalAlpha = 0.75;
+  g.strokeStyle = look.line;
+  g.lineWidth = 1.8;
+  g.beginPath();
+  g.moveTo(25, -15);
+  g.quadraticCurveTo(15, 0, 24, 15);
+  g.stroke();
+  // Pectoral fin: a soft, see-through leaf behind the gill
+  g.globalAlpha = 0.85;
+  g.fillStyle = look.belly;
+  g.lineWidth = 1.5;
+  g.beginPath();
+  g.moveTo(19, 3);
+  g.bezierCurveTo(11, 2, 1, 8, -5, 18);
+  g.bezierCurveTo(4, 21, 13, 17, 19, 10);
+  g.closePath();
+  g.fill();
+  g.globalAlpha = 0.6;
+  g.stroke();
+  g.strokeStyle = look.scale;
+  g.lineWidth = 1.2;
+  strokeLines(g, [[17, 5, 3, 15], [18, 7, 7, 17]]);
+  g.globalAlpha = 1;
+  fishBodyPath(g);
+  g.strokeStyle = look.line;
+  g.lineWidth = 2.8;
+  g.stroke();
+  g.beginPath();
+  g.arc(31, -5, 8.5, 0, PI2);
+  g.fillStyle = '#FFF7E0';
+  g.fill();
+  g.lineWidth = 2.2;
+  g.stroke();
+  g.beginPath();
+  g.arc(33, -5, 4.6, 0, PI2);
+  g.fillStyle = '#2E1A06';
+  g.fill();
+  g.beginPath();
+  g.arc(34.8, -7, 1.6, 0, PI2);
+  g.fillStyle = '#FFFFFF';
+  g.fill();
+  g.beginPath();
+  g.moveTo(49.5, 5);
+  g.quadraticCurveTo(46, 8, 42, 7);
+  g.lineWidth = 1.6;
+  g.stroke();
+}
+
+function fishSprite(i) {
+  if (fishSprites[i]) return fishSprites[i];
+  const R = 2;                               // sprite pixels per fish unit
+  const ox = 62, oy = 60, w = 132, h = 112;  // room for the fins and the glow
+  const c = document.createElement('canvas');
+  c.width = w * R;
+  c.height = h * R;
+  const g = c.getContext('2d');
+  g.scale(R, R);
+  g.translate(ox, oy);
+  paintFishBody(g, FISH_LOOKS[i]);
+  fishSprites[i] = { canvas: c, ox, oy, w, h };
+  return fishSprites[i];
+}
+
+// The forked tail, swishing around the base at x = -39. flex makes the tips trail behind.
+function drawFishTail(ctx, look, wag, flex) {
+  ctx.save();
+  ctx.translate(-39, 0);
+  ctx.rotate(wag);
+  const fy = flex * 5;
+  ctx.beginPath();
+  ctx.moveTo(1, -4);
+  ctx.bezierCurveTo(-8, -8, -18, -20, -30, -30 + fy);
+  ctx.quadraticCurveTo(-39, -33 + fy, -37, -24 + fy);   // rounded upper tip
+  ctx.bezierCurveTo(-34, -14, -29, -5, -24, fy * 0.3);   // into the notch
+  ctx.bezierCurveTo(-29, 5, -34, 14, -37, 24 + fy);
+  ctx.quadraticCurveTo(-39, 33 + fy, -30, 30 + fy);      // rounded lower tip
+  ctx.bezierCurveTo(-18, 20, -8, 8, 1, 4);
+  ctx.closePath();
+  const g = ctx.createLinearGradient(0, 0, -38, 0);
+  g.addColorStop(0, look.mid);
+  g.addColorStop(1, look.tailTip);
+  ctx.fillStyle = g;
+  ctx.fill();
+  ctx.lineJoin = 'round';
+  ctx.lineCap = 'round';
+  ctx.lineWidth = 2.4;
+  ctx.strokeStyle = look.line;
+  ctx.stroke();
+  ctx.lineWidth = 1.3;
+  ctx.strokeStyle = look.scale;
+  strokeLines(ctx, [[-3, -1.5, -28, -22 + fy], [-3, -0.5, -24, -9 + fy * 0.5],
+    [-3, 0.5, -24, 9 + fy * 0.5], [-3, 1.5, -28, 22 + fy]]);
+  ctx.restore();
+}
+
+// A soft blue glow, painted once and stamped along every wake.
+let wakeSprite = null;
+function fishWakeSprite() {
+  if (wakeSprite) return wakeSprite;
+  wakeSprite = document.createElement('canvas');
+  wakeSprite.width = wakeSprite.height = 128;
+  const g = wakeSprite.getContext('2d');
+  const grad = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+  grad.addColorStop(0, 'rgba(190,225,255,1)');
+  grad.addColorStop(0.35, 'rgba(120,175,255,0.55)');
+  grad.addColorStop(1, 'rgba(70,120,255,0)');
+  g.fillStyle = grad;
+  g.fillRect(0, 0, 128, 128);
+  return wakeSprite;
+}
+
+// Where a wake point has drifted to: it ripples sideways more and more as it ages.
+function wakePoint(pt, u, w) {
+  const wave = Math.sin(u * 1.8 + pt.ph) * u * 16 * w;
+  return [pt.x + pt.nx * wave, pt.y + pt.ny * wave];
+}
+
+// A warm halo for fish that have noticed the cursor.
+let haloSprite = null;
+function fishHaloSprite() {
+  if (haloSprite) return haloSprite;
+  haloSprite = document.createElement('canvas');
+  haloSprite.width = haloSprite.height = 128;
+  const g = haloSprite.getContext('2d');
+  const grad = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+  grad.addColorStop(0, 'rgba(255,240,190,1)');
+  grad.addColorStop(0.4, 'rgba(255,200,100,0.35)');
+  grad.addColorStop(1, 'rgba(255,170,60,0)');
+  g.fillStyle = grad;
+  g.fillRect(0, 0, 128, 128);
+  return haloSprite;
+}
+
+// Each wake is a faint ribbon of blue light that widens, ripples and fades with age.
+// Where wakes overlap they add up into one soft stream.
+function drawFishTrails(ctx, f, t, sc) {
+  const glow = fishWakeSprite();
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
   for (const m of f.members) {
-    const ang = f.scatterAt === null ? f.angle : Math.atan2(m.vy, m.vx);
+    const tr = m.trail;
+    const w = m.size * sc;
+    for (let i = 0; i < tr.length; i++) {
+      const pt = tr[i];
+      const u = t - pt.t;
+      const k = 1 - u / SETTINGS.fishTrail;   // 1 at the fish, 0 at the end
+      if (k <= 0) continue;
+      const [x, y] = wakePoint(pt, u, w);
+      const r = (14 + SETTINGS.fishWake * (1 - k)) * w;
+      // Points further apart get brighter stamps, so the ribbon stays even at any speed.
+      const step = i > 0 ? Math.hypot(pt.x - tr[i - 1].x, pt.y - tr[i - 1].y) : 0;
+      const a = SETTINGS.fishWakeGlow * Math.pow(k, 1.3) * Math.min(1, (step + 2) / (r * 0.9));
+      if (a < 0.002) continue;
+      ctx.globalAlpha = a;
+      ctx.drawImage(glow, x - r, y - r, 2 * r, 2 * r);
+    }
+  }
+  ctx.globalAlpha = 1;
+
+  // A bright blue-white core just behind each tail
+  ctx.lineCap = 'butt';   // round ends would overlap at every joint and look dotted
+  for (const m of f.members) {
+    const tr = m.trail;
+    const w = m.size * sc;
+    for (let i = 1; i < tr.length; i++) {
+      const u = t - tr[i].t;
+      const k = 1 - u / 0.8;
+      if (k <= 0) continue;
+      const [x0, y0] = wakePoint(tr[i - 1], t - tr[i - 1].t, w);
+      const [x1, y1] = wakePoint(tr[i], u, w);
+      ctx.strokeStyle = 'rgba(215,238,255,' + (0.07 * k * k) + ')';
+      ctx.lineWidth = 4 * w * (0.4 + 0.6 * k);
+      ctx.beginPath();
+      ctx.moveTo(x0, y0);
+      ctx.lineTo(x1, y1);
+      ctx.stroke();
+    }
+  }
+
+  for (const sp of f.sparks) {
+    const a = Math.sin(Math.PI * clamp((t - sp.t0) / sp.life, 0, 1));
+    if (sp.gold) {
+      // a speck of a dissolving fish
+      ctx.fillStyle = 'rgba(255,226,150,' + a * 0.85 + ')';
+      ctx.beginPath();
+      ctx.arc(sp.x, sp.y, sp.r, 0, PI2);
+      ctx.fill();
+      continue;
+    }
+    // a faint glint shed from a tail
+    ctx.fillStyle = 'rgba(205,230,255,' + a * 0.3 + ')';
+    ctx.beginPath();
+    ctx.arc(sp.x, sp.y, sp.r, 0, PI2);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(225,240,255,' + a * 0.18 + ')';
+    ctx.lineWidth = 0.8;
+    strokeLines(ctx, [[sp.x - sp.r * 3, sp.y, sp.x + sp.r * 3, sp.y], [sp.x, sp.y - sp.r * 3, sp.x, sp.y + sp.r * 3]]);
+  }
+  ctx.restore();
+}
+
+function drawSchool(ctx, f, t, sc) {
+  const st = fishNoticeState(f, t);
+  const halo = fishHaloSprite();
+  for (const m of f.members) {
+    if (Number.isNaN(m.x)) continue;
+    const look = FISH_LOOKS[m.look];
+    const sp = fishSprite(m.look);
+    const k = (SETTINGS.fishLength / FISH_UNITS) * sc * m.size * (1 + 0.12 * st.dissolve);
+    const beat = t * (st.glow > 0 ? 9 : 7) + m.phase;
+    const wag = Math.sin(beat) * 0.3;
+    const flex = Math.sin(beat - 0.9);
+    // A warm halo once the fish notice the cursor
+    if (st.glow > 0) {
+      const r = 70 * k;
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.globalAlpha = 0.55 * st.glow * st.alpha;
+      ctx.drawImage(halo, m.x - r, m.y - r, 2 * r, 2 * r);
+      ctx.restore();
+    }
     ctx.save();
     ctx.translate(m.x, m.y);
-    ctx.rotate(ang);
-    ctx.scale(sc, sc);
-    ctx.globalAlpha = alpha;
-    const wag = Math.sin(t * 12 + m.phase) * 0.35;
-    const g = ctx.createLinearGradient(-14, 0, 14, 0);
-    g.addColorStop(0, '#B8741A');
-    g.addColorStop(0.5, '#FFD36B');
-    g.addColorStop(1, '#FFF1B8');
-    ctx.fillStyle = g;
-    ctx.shadowColor = 'rgba(255,200,90,0.8)';
-    ctx.shadowBlur = 10;
-    ctx.beginPath();
-    ctx.ellipse(0, 0, 14, 5.5, 0, 0, PI2);
-    ctx.fill();
-    ctx.beginPath();
-    ctx.moveTo(-11, 0);
-    ctx.lineTo(-22, -7 + wag * 6);
-    ctx.lineTo(-20, 0);
-    ctx.lineTo(-22, 7 + wag * 6);
-    ctx.closePath();
-    ctx.fill();
+    ctx.rotate(m.heading - Math.sin(beat) * 0.05);   // the body counter-swings a little
+    if (m.flip) ctx.scale(1, -1);
+    ctx.scale(k, k);
+    ctx.globalAlpha = st.alpha;
+    drawFishTail(ctx, look, wag, flex);
+    ctx.drawImage(sp.canvas, -sp.ox, -sp.oy, sp.w, sp.h);
+    if (st.glow > 0) {
+      // Light the fish up by drawing it again on top, adding its colours
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.globalAlpha = 0.45 * st.glow * st.alpha;
+      drawFishTail(ctx, look, wag, flex);
+      ctx.drawImage(sp.canvas, -sp.ox, -sp.oy, sp.w, sp.h);
+    }
     ctx.restore();
   }
 }
 
+function drawFish(ctx, t) {
+  const sc = window.innerHeight / 800;
+  for (const f of S.schools) drawFishTrails(ctx, f, t, sc);
+  for (const f of S.schools) if (!f.gone) drawSchool(ctx, f, t, sc);
+}
+
 // --- Clouds ---
-function spawnCloud(t) {
-  const W = window.innerWidth;
-  const H = window.innerHeight;
-  const w = W * rand(0.45, 0.7);
-  const puffs = [];
-  for (let k = 0; k < 8; k++) {
-    puffs.push({ ox: rand(-0.45, 0.45) * w, oy: rand(-0.06, 0.06) * H, r: rand(0.12, 0.22) * w });
+// Soft night clouds, always drifting very slowly across the whole tall sky.
+// Each is painted in moonlit blue tones (a pale cap and a darker crescent on every
+// puff, a lighter rim along the top, wisps below), then blurred and drawn half
+// see-through. Sprites are painted at half resolution, since the blur hides it.
+// A cloud that drifts off the right comes back on the left with a new shape.
+const CLOUD_TONES = {
+  shadow: [30, 38, 84],
+  mid: [56, 70, 136],
+  light: [104, 124, 198],
+  rim: [190, 208, 255],
+};
+const toneRgb = (c, a = 1) => 'rgba(' + c[0] + ',' + c[1] + ',' + c[2] + ',' + a + ')';
+
+function paintCloud(w) {
+  const h = w * 0.3;           // height of the cloud body
+  const pad = w * 0.12;        // room around it for the haze and the wisps
+  const cw = w + pad * 2;
+  const ch = h + pad * 2;
+  const R = 0.5;               // sprite pixels per screen pixel
+  const makeCanvas = () => {
+    const cv = document.createElement('canvas');
+    cv.width = Math.ceil(cw * R);
+    cv.height = Math.ceil(ch * R);
+    const cx = cv.getContext('2d');
+    cx.scale(R, R);
+    cx.translate(pad, pad);    // the body sits in the box 0..w by 0..h
+    return [cv, cx];
+  };
+
+  // Big round puffs along the top, tallest near the middle, then a few small ones on top of them
+  const lobes = [];
+  const n = randInt(6, 9);
+  for (let i = 0; i < n; i++) {
+    const u = (i + rand(0.2, 0.8)) / n;
+    const r = h * (0.22 + 0.3 * Math.sin(Math.PI * u)) * rand(0.8, 1.15);
+    lobes.push({ x: w * (0.06 + 0.88 * u), y: h * 0.72 - r * rand(0.55, 0.85), r });
   }
-  S.clouds.push({ t0: t, w, wy: camTop() + H * rand(0.2, 0.75), dir: Math.random() < 0.5 ? 1 : -1, puffs });
+  for (let i = 0; i < 3; i++) {
+    const b = lobes[randInt(1, n - 2)];
+    lobes.push({ x: b.x + rand(-0.5, 0.5) * b.r, y: b.y - b.r * rand(0.5, 0.75), r: b.r * rand(0.4, 0.6) });
+  }
+  // A lumpy underside: flat, overlapping ovals of different sizes
+  const belly = [];
+  for (let x = w * 0.05; x < w * 0.95;) {
+    const rx = rand(0.07, 0.13) * w;
+    belly.push({ x: x + rx * 0.6, y: h * rand(0.68, 0.76), rx, ry: rx * rand(0.3, 0.42) });
+    x += rx * rand(0.9, 1.3);
+  }
+  // The outline: every puff plus the underside, optionally moved and shrunk
+  const body = (g, dx = 0, dy = 0, k = 1, withBase = true) => {
+    g.beginPath();
+    for (const L of lobes) {
+      g.moveTo(L.x + dx + L.r * k, L.y + dy);
+      g.arc(L.x + dx, L.y + dy, L.r * k, 0, PI2);
+    }
+    if (withBase) {
+      for (const B of belly) {
+        g.moveTo(B.x + dx + B.rx * k, B.y + dy);
+        g.ellipse(B.x + dx, B.y + dy, B.rx * k, B.ry * k, 0, 0, PI2);
+      }
+      g.rect(w * 0.08 + dx, h * 0.55 + dy, w * 0.84, h * 0.17);   // fills the gap between puffs and underside
+    }
+  };
+
+  const [c, g] = makeCanvas();
+
+  // A faint haze so the cloud sits in the sky rather than on top of it
+  g.save();
+  g.filter = 'blur(' + Math.round(h * 0.08) + 'px)';
+  g.fillStyle = toneRgb(CLOUD_TONES.mid, 0.35);
+  body(g);
+  g.fill();
+  g.restore();
+
+  // Flat tones: the shadow body, then the same puffs nudged towards the moon in lighter tones
+  g.fillStyle = toneRgb(CLOUD_TONES.shadow);
+  body(g);
+  g.fill();
+  g.save();
+  body(g);
+  g.clip();
+  // Each puff gets a moonlit crescent: the mid tone shifted up-left leaves shadow on its lower right
+  g.fillStyle = toneRgb(CLOUD_TONES.mid);
+  body(g, -h * 0.06, -h * 0.12, 0.88, false);
+  g.fill();
+  g.fillStyle = toneRgb(CLOUD_TONES.light);
+  body(g, -h * 0.1, -h * 0.2, 0.7, false);
+  g.fill();
+  // Soft painterly brush strokes, sweeping sideways across the lower half
+  g.filter = 'blur(1.2px)';
+  g.lineCap = 'round';
+  for (let i = 0; i < 14; i++) {
+    const y = rand(h * 0.45, h * 0.85);
+    const x = rand(-0.05, 0.85) * w;
+    const len = rand(0.08, 0.25) * w;
+    g.strokeStyle = i % 2 ? toneRgb(CLOUD_TONES.light, 0.16) : toneRgb(CLOUD_TONES.shadow, 0.3);
+    g.lineWidth = rand(2.5, 5);
+    g.beginPath();
+    g.moveTo(x, y);
+    g.quadraticCurveTo(x + len / 2, y - rand(0, 4), x + len, y + rand(-2, 2));
+    g.stroke();
+  }
+  g.restore();
+
+  // A crisp bright rim along the top edges: the outline minus itself moved down a little,
+  // brightest on the moonlit left
+  const [rc, rg] = makeCanvas();
+  rg.fillStyle = toneRgb(CLOUD_TONES.rim);
+  body(rg, 0, 0, 1, false);   // the puffs only: the underside gets no rim
+  rg.fill();
+  rg.globalCompositeOperation = 'destination-out';
+  body(rg, h * 0.012, h * 0.03, 1, false);
+  rg.fill();
+  rg.globalCompositeOperation = 'destination-in';
+  const side = rg.createLinearGradient(0, 0, w, 0);
+  side.addColorStop(0, 'rgba(0,0,0,0.95)');
+  side.addColorStop(1, 'rgba(0,0,0,0.35)');
+  rg.fillStyle = side;
+  rg.fillRect(-pad, -pad, cw, ch);
+  g.save();
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  g.drawImage(rc, 0, 0);
+  g.restore();
+
+  // The base dissolves softly into the sky
+  g.save();
+  g.globalCompositeOperation = 'destination-out';
+  const fade = g.createLinearGradient(0, h * 0.5, 0, h * 0.95);
+  fade.addColorStop(0, 'rgba(0,0,0,0)');
+  fade.addColorStop(1, 'rgba(0,0,0,0.95)');
+  g.fillStyle = fade;
+  g.fillRect(-pad, h * 0.5, cw, h * 0.5 + pad);
+  g.restore();
+
+  // A few loose wisps trailing below and beside it: thin slivers, lit along the top
+  g.save();
+  g.filter = 'blur(1.5px)';
+  const wisps = randInt(2, 4);
+  for (let i = 0; i < wisps; i++) {
+    const len = rand(0.15, 0.35) * w;
+    const x0 = rand(-0.08, 0.7) * w;
+    const y0 = rand(0.78, 1.0) * h;
+    const th = rand(0.04, 0.08) * h;
+    g.fillStyle = toneRgb(CLOUD_TONES.mid, 0.5);
+    g.beginPath();
+    g.moveTo(x0, y0);
+    g.quadraticCurveTo(x0 + len * 0.45, y0 - th, x0 + len, y0 - th * 0.2);
+    g.quadraticCurveTo(x0 + len * 0.55, y0 + th * 0.35, x0, y0);
+    g.fill();
+    g.strokeStyle = toneRgb(CLOUD_TONES.rim, 0.3);
+    g.lineWidth = 1;
+    g.beginPath();
+    g.moveTo(x0 + len * 0.1, y0 - th * 0.25);
+    g.quadraticCurveTo(x0 + len * 0.45, y0 - th * 0.95, x0 + len * 0.8, y0 - th * 0.45);
+    g.stroke();
+  }
+  g.restore();
+
+  // Blur the whole cloud so it is soft all over
+  const [bc, bg] = makeCanvas();
+  bg.setTransform(1, 0, 0, 1, 0, 0);
+  bg.filter = 'blur(' + (w * SETTINGS.cloudBlur * R).toFixed(1) + 'px)';
+  bg.drawImage(c, 0, 0);
+  return { canvas: bc, w, cw, ch };
+}
+
+// Fill the sky with clouds: a few per screen of height, at spread-out heights and
+// random places across, so some are always in view wherever the visitor looks.
+function fillClouds() {
+  const W = window.innerWidth;
+  const bands = SETTINGS.cloudsPerScreen * SETTINGS.skyScreens;
+  S.clouds = [];
+  for (let i = 0; i < bands; i++) {
+    const near = Math.random();                       // 0 far and small, 1 near and big
+    const wk = mix(0.32, 0.58, near);                 // width, as a share of the window
+    S.clouds.push({
+      wk,
+      yk: (i + rand(0.15, 0.85)) / bands,             // height in the sky, 0 top to 1 bottom
+      xk: rand(-0.1, 1.1),                            // centre, as a share of the window width
+      speed: 1 / mix(SETTINGS.cloudDriftMax, SETTINGS.cloudDriftMin, near),
+      sprite: paintCloud(W * wk),
+    });
+  }
 }
 
 function drawClouds(ctx, t) {
   const W = window.innerWidth;
-  S.clouds = S.clouds.filter((c) => t - c.t0 < SETTINGS.cloudCross);
+  const H = window.innerHeight;
+  if (!S.clouds.length) fillClouds();
+  const dt = S.cloudsAt ? Math.min(0.1, t - S.cloudsAt) : 0;
+  S.cloudsAt = t;
+  const top = camTop();
+  ctx.save();
+  ctx.globalAlpha = SETTINGS.cloudAlpha;
   for (const c of S.clouds) {
-    const p = (t - c.t0) / SETTINGS.cloudCross;
-    const x = c.dir > 0 ? mix(-c.w * 0.7, W + c.w * 0.7, p) : mix(W + c.w * 0.7, -c.w * 0.7, p);
-    const y = c.wy - camTop();
-    for (const pf of c.puffs) {
-      const g = ctx.createRadialGradient(x + pf.ox, y + pf.oy, 0, x + pf.ox, y + pf.oy, pf.r);
-      g.addColorStop(0, 'rgba(150,158,205,' + (SETTINGS.cloudAlpha * 0.55) + ')');
-      g.addColorStop(1, 'rgba(150,158,205,0)');
-      ctx.fillStyle = g;
-      ctx.beginPath();
-      ctx.arc(x + pf.ox, y + pf.oy, pf.r, 0, PI2);
-      ctx.fill();
+    c.xk += c.speed * dt;
+    let sp = c.sprite;
+    let k = (W * c.wk) / sp.w;                        // in case the window was resized
+    if ((c.xk * W) - (sp.cw * k) / 2 > W) {
+      // Gone off the right: come back in on the left with a new shape
+      sp = c.sprite = paintCloud(W * c.wk);
+      k = 1;
+      c.xk = -(sp.cw / 2) / W;
     }
+    const dw = sp.cw * k;
+    const dh = sp.ch * k;
+    const y = c.yk * worldH() - top;
+    if (y + dh / 2 < 0 || y - dh / 2 > H) continue;  // not in this part of the sky
+    ctx.drawImage(sp.canvas, c.xk * W - dw / 2, y - dh / 2, dw, dh);
   }
+  ctx.restore();
 }
 
 // --- Height bar on the right edge ---
@@ -3346,7 +4203,7 @@ const isRising = (l) => S.rising.some((j) => j.id === l.id);
 
 function drawSkyBackground(ctx, t, starDim) {
   const top = camTop();
-  skyGradient(ctx, -top, worldH() - top);
+  skyGradient(ctx, -top, worldH() - top, t);
   const wh = worldH();
   drawStars(ctx, skyStars, t, (y) => y * wh - top, starDim);
 }
@@ -3550,7 +4407,6 @@ function setup() {
 
   S.mx = -999;
   S.my = -999;
-  S.nextCloud = nowS() + rand(SETTINGS.cloudMin, SETTINGS.cloudMax);
   markInput();
   enterWelcome();
   initTabs();
@@ -3579,9 +4435,10 @@ function draw() {
   updateCamera(t, dt);
 
   if (S.screen === 'welcome') {
-    // Back to front: sky, stars, moon, far lanterns, saved lanterns, shooting stars, near lanterns.
+    // Back to front: sky, star trails, stars, moon, far lanterns, saved lanterns, shooting stars, near lanterns.
     updateParallax(dt);
-    skyGradient(ctx, 0, H);
+    skyGradient(ctx, 0, H, t);
+    drawTrails(ctx, t);
     drawStars(ctx, welcomeStars, t, (y) => y * H + parY('stars'), 1, parX('stars'));
     drawMoon(ctx, t);
     drawFarLanterns(ctx, t);
@@ -3613,15 +4470,11 @@ function draw() {
   }
   if (S.screen === 'sky') {
     updateWarming(t, dt);
-    if (!S.fish && t >= S.nextFish) {
-      spawnFish(t);
+    if (t >= S.nextFish) {
+      if (S.schools.filter((f) => !f.gone).length < SETTINGS.fishMaxSchools) spawnFish(t);
       S.nextFish = t + SETTINGS.fishIdle;
     }
     updateFish(t, dt, S.mx, S.my);
-    if (t >= S.nextCloud) {
-      spawnCloud(t);
-      S.nextCloud = t + rand(SETTINGS.cloudMin, SETTINGS.cloudMax);
-    }
     drawSkyBackground(ctx, t, 0.7);
     drawSkyLanterns(ctx, t, dt, 1, true);
     drawClouds(ctx, t);

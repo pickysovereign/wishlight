@@ -88,12 +88,12 @@ The guiding rule: nothing ever stops the visitor. Whenever the board or a sensor
 - After 18 minutes on the site, all 10 default lanterns exist. No more are made.
 - Holding the sensor forever during Charging: extra seconds stop counting at 10 s. At 60 s, the "Something is resting on the light sensor" notice appears. Opening the hands still releases the lantern at 95%.
 - Charging abandoned with the meter at 0%: the screen waits forever. The next visitor can use the sidebar or "Change my lantern".
-- A pop-up left open: it stays open with its warming hint, and the golden fish still swim by every 15 s.
+- A pop-up left open: it stays open with its warming hint, and the golden fish still swim by every 7 s.
 
 ### Nothing for an hour
 
 - The site stays on the same screen. Nothing resets, and nothing is lost.
-- On the Sky screen, the fish swim by every 15 s (240 times in the hour) and a cloud passes every 20 to 40 s.
+- On the Sky screen, the fish swim by every 7 s (about 514 times in the hour) and the clouds keep drifting slowly past.
 - On Welcome, shooting stars keep crossing every 10 to 15 s.
 - While the tab is visible, the total time on the site grows by 3600 s. New default lanterns stop once there are 10.
 - While the tab is hidden, the timer pauses. Coming back does not release a burst of new lanterns. At most one appears for each 3 minutes of visible time.
