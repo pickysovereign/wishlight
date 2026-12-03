@@ -1,0 +1,32 @@
+# Secrets and keys: never commit these
+.env
+.env.*
+!.env.example
+secrets.h
+arduino_secrets.h
+*.pem
+*.key
+*.crt
+*.p12
+*.pfx
+
+# Database dumps and backups
+*.sql
+*.dump
+*.bak
+*.backup
+
+# Temporary and local-only folders
+_to_be_deleted/
+.local/
+
+# Arduino build output
+build/
+
+# Operating system and editor files
+Thumbs.db
+desktop.ini
+.DS_Store
+.vscode/
+.idea/
+*.swp
